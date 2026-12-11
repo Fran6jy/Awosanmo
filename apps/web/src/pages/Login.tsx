@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, setTokens } from "../lib/api";
@@ -9,7 +9,8 @@ type LoginResult = Session | { twoFactorRequired: true; ticket: string };
 export function Login() {
   const nav = useNavigate();
   const [mode, setMode] = useState<"login" | "register">("login");
-  const [email, setEmail] = useState("");
+  const rememberedEmail = localStorage.getItem("awosanmo-last-email") ?? "";
+  const [email, setEmail] = useState(rememberedEmail);
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -28,6 +29,7 @@ export function Login() {
       if ("twoFactorRequired" in result) {
         setTicket(result.ticket);
       } else {
+        localStorage.setItem("awosanmo-last-email", email.trim());
         setTokens(result);
         nav("/");
       }
@@ -49,6 +51,7 @@ export function Login() {
     setBusy(true);
     try {
       const session = await api<Session>("/api/login/2fa", { method: "POST", body: JSON.stringify({ ticket, code }) });
+      localStorage.setItem("awosanmo-last-email", email.trim());
       setTokens(session);
       nav("/");
     } catch {
@@ -58,45 +61,38 @@ export function Login() {
     }
   }
 
-  if (ticket) {
-    return (
-      <main className="grid min-h-screen place-items-center px-4">
-        <form onSubmit={submitCode} className="w-full max-w-md rounded-2xl p-6 glass">
-          <p className="font-mono text-xs font-bold uppercase text-accent2">Awosanmo</p>
-          <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">Two-factor code</h1>
-          <p className="mt-1 text-sm text-slate-400">Enter the 6-digit code from your authenticator app.</p>
-          <input
-            autoFocus inputMode="numeric" maxLength={6} value={code}
-            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
-            className="mt-4 h-14 w-full rounded-xl border border-line bg-white/[0.04] text-center text-2xl tracking-[0.5em] text-white outline-none focus:ring-2 focus:ring-stream"
-            placeholder="000000"
-          />
-          {error && <p className="mt-3 text-sm text-rose-300">{error}</p>}
-          <button disabled={busy || code.length !== 6} className="mt-6 h-12 w-full rounded-xl bg-accent font-bold text-white transition hover:bg-accent2 disabled:opacity-60">
-            {busy ? "Verifying…" : "Verify"}
-          </button>
-          <button type="button" onClick={() => { setTicket(null); setCode(""); setError(""); }} className="mt-4 w-full text-center text-sm text-slate-400 transition hover:text-white">Back</button>
-        </form>
-      </main>
-    );
-  }
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 15_000); return () => clearInterval(timer); }, []);
+  const initial = (email.trim()[0] ?? "A").toUpperCase();
+  const heading = ticket ? "Two-factor code" : mode === "login" ? (rememberedEmail ? "Welcome back" : "Sign in") : "Create account";
+  const hint = ticket ? "Enter the 6-digit code from your authenticator app." : mode === "login" ? "Sign in to your private cloud." : "Your files stay private to your account.";
 
   return (
-    <main className="grid min-h-screen place-items-center px-4">
-      <form onSubmit={submit} className="w-full max-w-md rounded-2xl p-6 glass">
-        <p className="font-mono text-xs font-bold uppercase text-accent2">Awosanmo</p>
-        <h1 className="mt-2 text-3xl font-extrabold tracking-tight text-white">{mode === "login" ? "Sign in" : "Create account"}</h1>
-        <p className="mt-1 text-sm text-slate-400">{mode === "login" ? "Access your private cloud." : "Your files stay private to your account."}</p>
-        <label className="mt-6 block text-sm font-semibold" htmlFor="email">Email</label>
-        <input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-2 h-12 w-full rounded-xl border border-line bg-white/[0.04] px-4 text-white outline-none focus:ring-2 focus:ring-stream" />
-        <label className="mt-4 block text-sm font-semibold" htmlFor="password">Password</label>
-        <input id="password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(e) => setPassword(e.target.value)} className="mt-2 h-12 w-full rounded-xl border border-line bg-white/[0.04] px-4 text-white outline-none focus:ring-2 focus:ring-stream" />
-        {error && <p className="mt-3 text-sm text-rose-300">{error}</p>}
-        <button disabled={busy} className="mt-6 h-12 w-full rounded-xl bg-accent font-bold text-white transition hover:bg-accent2 focus:outline-none focus:ring-2 focus:ring-stream disabled:opacity-60">
-          {busy ? "Please wait…" : mode === "login" ? "Continue" : "Create account"}
-        </button>
-        {appConfig.data?.allowRegistration ? (
-          <button type="button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }} className="mt-4 w-full text-center text-sm text-slate-400 transition hover:text-white">
+    <main className="lock-screen">
+      <div className="lock-clock" aria-hidden="true">
+        <span>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
+        <strong>{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</strong>
+      </div>
+      <form onSubmit={ticket ? submitCode : submit} className="lock-panel" aria-labelledby="lock-heading">
+        <span className="lock-avatar" aria-hidden="true">{ticket ? "🔒" : initial}</span>
+        <h1 id="lock-heading">{heading}</h1>
+        <p className="lock-hint">{hint}</p>
+        {ticket ? (
+          <input autoFocus aria-label="Authentication code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={code}
+            onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} className="lock-field lock-code" placeholder="••••••" />
+        ) : (<>
+          <input id="email" aria-label="Email" type="email" autoComplete="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} className="lock-field" autoFocus={!rememberedEmail} required />
+          <div className="lock-password">
+            <input id="password" aria-label="Password" type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} className="lock-field" autoFocus={Boolean(rememberedEmail)} required />
+            <button disabled={busy || !email || !password} aria-label={mode === "login" ? "Sign in" : "Create account"} className="lock-go">{busy ? <span className="lock-spinner" /> : "→"}</button>
+          </div>
+        </>)}
+        <p role="alert" className="lock-error">{error}</p>
+        {ticket ? (<>
+          <button disabled={busy || code.length !== 6} className="lock-primary">{busy ? "Verifying…" : "Verify"}</button>
+          <button type="button" onClick={() => { setTicket(null); setCode(""); setError(""); }} className="lock-link">Back</button>
+        </>) : appConfig.data?.allowRegistration ? (
+          <button type="button" onClick={() => { setMode(mode === "login" ? "register" : "login"); setError(""); }} className="lock-link">
             {mode === "login" ? "New here? Create an account" : "Already have an account? Sign in"}
           </button>
         ) : null}

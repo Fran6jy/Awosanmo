@@ -1015,3 +1015,34 @@ body {
   .viewer-image-stage { height: 100%; min-height: 0; overflow: hidden; }
   .viewer-image { display: block; max-width: 100%; max-height: 100%; }
 }
+
+/* Lock screen: sign-in as the desktop itself, not a card on top of it. */
+.lock-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(8vh, 48px) 20px max(10vh, 56px); overflow-y: auto; color: #fff; background: linear-gradient(rgba(6,12,24,.08), rgba(6,12,24,.42)), url("/awosanmo-wallpaper.png") center/cover no-repeat; }
+.lock-screen::before { content: ""; position: fixed; inset: 0; z-index: -1; }
+.lock-clock { display: flex; flex-direction: column; align-items: center; text-shadow: 0 2px 24px rgba(0,0,0,.25); }
+.lock-clock span { font-size: clamp(15px, 1.6vw, 20px); font-weight: 600; opacity: .9; }
+.lock-clock strong { font-size: clamp(72px, 11vw, 128px); font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -0.03em !important; }
+.lock-panel { display: flex; width: min(100%, 300px); flex-direction: column; align-items: center; gap: 10px; animation: lock-in .5s cubic-bezier(.2,.8,.2,1) both; }
+.lock-avatar { display: grid; width: 76px; height: 76px; place-items: center; border: 1px solid rgba(255,255,255,.5); border-radius: 50%; font-size: 30px; font-weight: 700; background: rgba(255,255,255,.22); backdrop-filter: blur(20px) saturate(1.4); box-shadow: 0 10px 30px -10px rgba(0,0,0,.45); }
+.lock-panel h1 { margin-top: 4px; font-size: 17px; font-weight: 700; text-shadow: 0 1px 10px rgba(0,0,0,.3); }
+.lock-hint { margin-top: -6px; font-size: 13px; opacity: .82; text-align: center; text-shadow: 0 1px 8px rgba(0,0,0,.3); }
+.lock-field { width: 100%; height: 38px; border: 1px solid rgba(255,255,255,.32); border-radius: 999px; padding: 0 16px; color: #fff; font-size: 14px; background: rgba(255,255,255,.18); backdrop-filter: blur(24px) saturate(1.5); outline: none; transition: background .15s, border-color .15s, box-shadow .15s; }
+.lock-field::placeholder { color: rgba(255,255,255,.72); }
+.lock-field:focus { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.26); box-shadow: 0 0 0 4px rgba(37,99,235,.35); }
+.lock-password { position: relative; width: 100%; }
+.lock-password .lock-field { padding-right: 44px; }
+.lock-go { position: absolute; top: 5px; right: 5px; display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; color: #fff; font-size: 15px; font-weight: 700; background: #2563eb; transition: transform .15s, opacity .15s, background .15s; }
+.lock-go:hover:not(:disabled) { background: #1d4ed8; transform: translateX(1px); }
+.lock-go:disabled { opacity: .35; background: rgba(255,255,255,.3); }
+.lock-code { height: 48px; text-align: center; font-size: 22px; letter-spacing: .5em !important; }
+.lock-primary { width: 100%; height: 38px; border-radius: 999px; color: #fff; font-size: 14px; font-weight: 700; background: #2563eb; }
+.lock-primary:disabled { opacity: .45; }
+.lock-error { min-height: 18px; font-size: 13px; font-weight: 600; color: #fff; text-shadow: 0 1px 8px rgba(0,0,0,.5); }
+.lock-error:not(:empty) { animation: lock-shake .35s; }
+.lock-link { font-size: 13px; opacity: .85; text-shadow: 0 1px 8px rgba(0,0,0,.35); }
+.lock-link:hover { opacity: 1; text-decoration: underline; }
+.lock-spinner { width: 13px; height: 13px; border: 2px solid rgba(255,255,255,.4); border-top-color: #fff; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes lock-in { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes lock-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .lock-panel, .lock-error:not(:empty) { animation: none; } }
+@keyframes spin { to { transform: rotate(360deg); } }
