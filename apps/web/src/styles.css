@@ -1095,3 +1095,48 @@ body {
 .desktop-command .btn-primary, .bg-accent { background-color: #2563eb; }
 .desktop-command { width: min(640px, calc(100% - 300px)) !important; }
 @media (max-width: 700px) { .desktop-command { width: calc(100% - 32px) !important; } }
+
+/* Music: Files-style layout with a source-list sidebar, compact rows, hover actions. */
+.music-layout { display: grid; min-height: 0; flex: 1 1 auto; grid-template-columns: 196px minmax(0,1fr); }
+.music-sidebar { display: flex; flex-direction: column; gap: 2px; padding: 12px 10px; border-right: 1px solid rgba(71,85,105,.14); background: rgba(232,238,246,.45); }
+.music-sidebar-label { padding: 6px 10px 4px; color: #7a8899; font-size: 11px; font-weight: 700; }
+.music-sidebar button { display: flex; height: 32px; align-items: center; gap: 9px; border-radius: 7px; padding: 0 10px; color: #273444; font-size: 13px; font-weight: 500; }
+.music-sidebar button svg { color: #2563eb; }
+.music-sidebar button:hover { background: rgba(100,116,139,.12); }
+.music-sidebar button.is-active { color: #fff; background: #2563eb; }
+.music-sidebar button.is-active svg { color: #fff; }
+.music-count { min-width: 20px; border-radius: 999px; padding: 1px 6px; color: #fff; font-size: 11px; font-weight: 700; text-align: center; background: #2563eb; }
+.music-count.is-quiet { color: #64748b; background: transparent; font-weight: 500; }
+.music-sidebar button.is-active .music-count { color: #2563eb; background: #fff; }
+.music-sidebar button.is-active .music-count.is-quiet { color: rgba(255,255,255,.85); background: transparent; }
+.music-main { display: flex; min-width: 0; min-height: 0; flex-direction: column; }
+.finder-toolbar.music-toolbar { display: flex; grid-template-columns: none; align-items: center; gap: 14px; padding: 10px 16px; }
+.music-title { flex: none; font-size: 15px; font-weight: 700; }
+.music-search { display: flex; min-width: 0; flex: 1; align-items: center; justify-content: flex-end; gap: 8px; }
+.music-search .finder-search { max-width: 380px; }
+.music-subbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 20px; font-size: 12px; border-bottom: 1px solid rgba(71,85,105,.1); }
+.music-textbtn { color: #2563eb; font-weight: 600; }
+.music-textbtn:hover { text-decoration: underline; }
+.music-row { min-height: 56px; padding: 6px 20px; }
+.music-row.is-playing strong { color: #2563eb; }
+.music-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; opacity: 0; transition: opacity .12s; }
+.music-row:hover .music-row-actions, .music-row:focus-within .music-row-actions { opacity: 1; }
+@media (hover: none) { .music-row-actions { opacity: 1; } }
+.music-icon-btn { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 8px; color: #475569; }
+.music-icon-btn:hover { color: #0f172a; background: rgba(100,116,139,.14); }
+.music-cover-play { position: relative; flex: none; border-radius: 8px; }
+.music-cover-play > span { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 8px; color: #fff; background: rgba(10,18,30,.45); opacity: 0; transition: opacity .12s; }
+.music-row:hover .music-cover-play > span, .music-cover-play:focus-visible > span, .music-row.is-playing .music-cover-play > span { opacity: 1; }
+:root[data-theme="dark"] .music-sidebar { border-color: rgba(255,255,255,.1); background: rgba(10,14,22,.35); }
+:root[data-theme="dark"] .music-sidebar button { color: #dbe3ee; }
+:root[data-theme="dark"] .music-sidebar button:hover { background: rgba(255,255,255,.08); }
+:root[data-theme="dark"] .music-icon-btn { color: #b8c4d4; }
+:root[data-theme="dark"] .music-icon-btn:hover { color: #fff; background: rgba(255,255,255,.1); }
+@media (max-width: 760px) {
+  .music-layout { grid-template-columns: 1fr; }
+  .music-sidebar { flex-direction: row; overflow-x: auto; border-right: 0; border-bottom: 1px solid rgba(71,85,105,.14); }
+  .music-sidebar-label { display: none; }
+  .music-sidebar button { flex: none; }
+  .finder-toolbar.music-toolbar { flex-wrap: wrap; }
+  .music-search .finder-search { max-width: none; }
+}
