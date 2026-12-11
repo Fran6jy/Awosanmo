@@ -25,7 +25,7 @@ const providerName = (id?: string | null) => id ? id.replace(/^ext:/, "").replac
 const jobTitle = (job: Job) => job.title ?? job.url?.replace(/^https:\/\/(www\.)?/, "") ?? "Music download";
 const time = (seconds?: number | null) => seconds && Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}` : "—";
 
-function Cover({ id, src }: { id?: string; src?: string }) {
+function Cover({ id, src, large = false }: { id?: string; src?: string; large?: boolean }) {
   const [cover, setCover] = useState<string | null>(null);
   useEffect(() => {
     if (src || !id) return;
@@ -38,7 +38,7 @@ function Cover({ id, src }: { id?: string; src?: string }) {
     }).catch(() => undefined);
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [id, src]);
-  return src || cover ? <img src={src || cover || undefined} alt="" className="h-11 w-11 shrink-0 rounded-lg object-cover shadow-sm" loading="lazy" /> : <span className="grid h-11 w-11 shrink-0 place-items-center rounded-lg bg-blue-100 text-blue-600"><Music2 className="h-5 w-5" /></span>;
+  return src || cover ? <img src={src || cover || undefined} alt="" className={`${large ? "aspect-square w-full rounded-xl" : "h-11 w-11 rounded-lg"} shrink-0 object-cover shadow-sm`} loading="lazy" /> : <span className={`grid ${large ? "aspect-square w-full rounded-xl" : "h-11 w-11"} shrink-0 place-items-center rounded-lg bg-blue-100 text-blue-600`}><Music2 className="h-5 w-5" /></span>;
 }
 function QualityBadge({ track, compact = false }: { track: LibraryTrack; compact?: boolean }) {
   const label = track.bitDepth && track.sampleRate ? `${track.bitDepth}-BIT / ${track.sampleRate / 1000} KHZ FLAC` : "FLAC · unverified";
@@ -207,7 +207,7 @@ export function MusicPage() {
       <div className="finder-titlebar music-titlebar">
         <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
         <strong className="text-sm">Music</strong>
-        <span className={`music-status justify-self-end whitespace-nowrap rounded-full px-2 py-1 text-[11px] font-medium ${mornye.data?.connected ? "is-online" : ""}`}>{mornye.data?.connected ? `● Mornye · ${installedCount} extensions` : "○ Mornye offline"}</span>
+        <span className="justify-self-end">{mornye.data && !mornye.data.connected ? <span className="music-status rounded-full px-2 py-1 text-[11px] font-medium">Downloads offline</span> : null}</span>
       </div>
       <div className="music-layout">
         <aside className="music-sidebar" aria-label="Music views">
@@ -229,7 +229,10 @@ export function MusicPage() {
         {search.isLoading && <Empty>Searching the catalog…</Empty>}
         {search.isError && <Empty>Search failed. Try again.</Empty>}
         {submitted && search.data?.length === 0 && <Empty>No matches found for “{submitted}”.</Empty>}
-        {!submitted && <Empty>Search for a track or paste a Spotify, Tidal, Qobuz, or Deezer link above.</Empty>}
+        {!submitted && <div className="music-welcome">
+          <div><strong>Find something to listen to</strong><p className="music-muted">Search by song or artist, or paste a Spotify, Tidal, Qobuz or Deezer link.</p></div>
+          {library.data?.length ? <><p className="music-sidebar-label">Recently added</p><div className="music-recent">{library.data.slice(0, 6).map(track => <button key={track.id} onClick={() => void playTrack(track)} className="music-recent-card" title={`Play ${track.title}`}><span className="music-cover-play"><Cover id={track.id} large /><span><Play className="h-5 w-5" /></span></span><strong>{track.title}</strong><small className="music-muted">{track.artist}</small></button>)}</div></> : null}
+        </div>}
         {search.data?.map(track => {
           const match = library.data?.find(item => item.title.toLowerCase() === track.title.toLowerCase() && item.artist.toLowerCase() === track.artists[0]?.toLowerCase());
           return <div key={`${track.sourceUrl}-${track.isrc}`} className="music-row music-grid" onClick={() => setSelected(track)}>
@@ -247,7 +250,7 @@ export function MusicPage() {
         {library.isError && <Empty>Could not load your Music folder.</Empty>}
         {library.data?.length === 0 && <Empty>No FLAC files in /Music yet. Download a track to add it here.</Empty>}
         {library.data?.map(track => <div key={track.id} className={`music-row music-grid ${playing?.id === track.id ? "is-playing" : ""}`} onDoubleClick={() => void playTrack(track)} onContextMenu={event => openMenu(event, track)} title="Double-click to play">
-          <div className="flex min-w-0 items-center gap-3"><button className="music-cover-play" onClick={() => void playTrack(track)} aria-label={`Play ${track.title}`}><Cover id={track.id} /><span>{playing?.id === track.id && !paused ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</span></button><span className="min-w-0"><strong className="block truncate text-sm" title={track.title}>{track.title}</strong><small className="music-muted block truncate">{track.artist}</small></span></div>
+          <div className="flex min-w-0 items-center gap-3"><button className="music-cover-play" onClick={() => void playTrack(track)} aria-label={`Play ${track.title}`}><Cover id={track.id} /><span>{playing?.id === track.id && !paused ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</span></button><span className="min-w-0"><strong className="block truncate text-sm" title={track.title}>{track.title}</strong><small className="music-muted flex min-w-0 items-center gap-1.5"><span className="truncate">{track.artist}</span><span className="music-quality-inline"><QualityBadge track={track} compact /></span></small></span></div>
           <span className="truncate text-sm">{track.album}</span><span><QualityBadge track={track} /></span><span className="music-muted text-sm">{time(track.duration)}</span>
           <div className="music-row-actions"><button className="music-icon-btn" onClick={() => void downloadFile(track)} aria-label={`Save ${track.title}`} title="Save FLAC"><Download className="h-4 w-4" /></button><button className="music-icon-btn" onClick={event => openMenu(event, track)} aria-label={`More actions for ${track.title}`} title="More"><MoreHorizontal className="h-4 w-4" /></button></div>
         </div>)}

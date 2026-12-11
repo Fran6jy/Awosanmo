@@ -1140,3 +1140,29 @@ body {
   .finder-toolbar.music-toolbar { flex-wrap: wrap; }
   .music-search .finder-search { max-width: none; }
 }
+
+/* Craft pass: inline quality, wider titles, Discover welcome, window motion, folder icons. */
+.music-grid { grid-template-columns: minmax(200px, 2.6fr) minmax(130px, 1.4fr) minmax(120px, 1.1fr) 64px 84px; }
+.music-quality-inline { display: none; flex: none; }
+@media (max-width: 850px) { .music-quality-inline { display: inline-flex; } }
+.music-welcome { display: flex; flex-direction: column; gap: 18px; padding: 28px 20px; }
+.music-welcome strong { font-size: 15px; }
+.music-welcome .music-sidebar-label { padding: 0; }
+.music-recent { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px; }
+.music-recent-card { display: flex; min-width: 0; flex-direction: column; gap: 4px; text-align: left; }
+.music-recent-card .music-cover-play { margin-bottom: 4px; border-radius: 12px; }
+.music-recent-card .music-cover-play > span { border-radius: 12px; }
+.music-recent-card:hover .music-cover-play > span, .music-recent-card:focus-visible .music-cover-play > span { opacity: 1; }
+.music-recent-card strong, .music-recent-card small { overflow: hidden; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+.music-recent-card small { font-size: 12px; }
+.music-window, .finder-window, .os-window { animation: window-open .2s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes window-open { from { opacity: 0; transform: scale(.965) translateY(6px); } }
+@media (prefers-reduced-motion: reduce) { .music-window, .finder-window, .os-window { animation: none; } }
+.folder-icon { width: 40px; height: 32px; flex: none; --folder: #5fb4f5; --folder-dark: #3e97dc; filter: drop-shadow(0 1px 1.5px rgba(16,40,70,.22)); }
+.folder-back { fill: var(--folder-dark); }
+.folder-front { fill: var(--folder); }
+.folder-music { --folder: #ff7a8c; --folder-dark: #e9475f; }
+.folder-pictures { --folder: #f7c548; --folder-dark: #e0a51f; }
+.folder-downloads { --folder: #5fd3b4; --folder-dark: #24a98a; }
+.folder-movies { --folder: #a98bf5; --folder-dark: #7e5fe0; }
+.folder-documents { --folder: #9fb2c8; --folder-dark: #7489a2; }

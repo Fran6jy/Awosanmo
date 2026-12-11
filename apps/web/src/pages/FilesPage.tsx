@@ -440,7 +440,7 @@ export function FilesPage() {
             >
               <span />
               <button onClick={() => setFolderId(f.id)} className="flex min-w-0 items-center gap-3 text-left">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet/15 text-blue-600"><Folder className="h-5 w-5" /></span>
+                <FolderIcon name={f.name} />
                 <span className="truncate font-semibold text-white">{f.name}{dropFolder === f.id ? <span className="ml-2 text-xs font-medium text-accent2">Drop to move here</span> : null}</span>
               </button>
               <span className="hidden text-sm text-slate-400 md:block">Folder</span>
@@ -580,5 +580,15 @@ function MovePicker({ onClose, onPick, excludedId }: { onClose: () => void; onPi
         <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className="btn-ghost">Cancel</button><button onClick={() => onPick(parent === "root" ? null : parent)} className="btn-primary">Move here</button></div>
       </div>
     </div>
+  );
+}
+
+const FOLDER_TINTS: Record<string, string> = { music: "folder-music", pictures: "folder-pictures", photos: "folder-pictures", downloads: "folder-downloads", movies: "folder-movies", videos: "folder-movies", documents: "folder-documents", "personal documents": "folder-documents" };
+function FolderIcon({ name }: { name: string }) {
+  return (
+    <svg viewBox="0 0 40 32" className={`folder-icon ${FOLDER_TINTS[name.toLowerCase()] ?? ""}`} aria-hidden="true">
+      <path className="folder-back" d="M3 6a3 3 0 0 1 3-3h9l3 3.5h16a3 3 0 0 1 3 3V27a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" />
+      <path className="folder-front" d="M3 11.5a3 3 0 0 1 3-3h28a3 3 0 0 1 3 3V27a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" />
+    </svg>
   );
 }
