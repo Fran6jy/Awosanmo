@@ -1,0 +1,56 @@
+import { open, rename, rm, mkdir, copyFile } from "node:fs/promises";
+import path from "node:path";
+import { spawn } from "node:child_process";
+import type { TrackMetadata } from "./types.js";
+
+export async function readStreamInfo(file: string) {
+  const handle = await open(file, "r");
+  try {
+    const header = Buffer.alloc(42);
+    if ((await handle.read(header, 0, 42, 0)).bytesRead !== 42 || header.toString("ascii", 0, 4) !== "fLaC" || (header[4] & 0x7f) !== 0 || header.readUIntBE(5, 3) !== 34) throw new Error("Invalid FLAC STREAMINFO");
+    const packed = header.readBigUInt64BE(18);
+    return { sampleRate: Number((packed >> 44n) & 0xfffffn), channels: Number((packed >> 41n) & 7n) + 1, bitDepth: Number((packed >> 36n) & 31n) + 1, totalSamples: Number(packed & 0xfffffffffn), audioMd5: header.subarray(26, 42).toString("hex") };
+  } finally { await handle.close(); }
+}
+function run(binary: string, args: string[]): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(binary, args, { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
+    let error = "";
+    child.stderr.on("data", chunk => { error = (error + chunk).slice(-2000); });
+    child.on("error", reject);
+    child.on("close", code => code === 0 ? resolve() : reject(new Error(`${binary} exited ${code}: ${error}`)));
+  });
+}
+export async function verifyFlac(file: string, expected?: { bitDepth: number; sampleRate: number }) {
+  const info = await readStreamInfo(file);
+  if (expected && (info.bitDepth !== expected.bitDepth || info.sampleRate !== expected.sampleRate)) throw new Error("FLAC quality differs from manifest");
+  if (/^0+$/.test(info.audioMd5)) throw new Error("FLAC has no audio MD5");
+  // libFLAC decodes the whole stream and checks the STREAMINFO MD5.
+  await run("flac", ["--test", "--silent", file]);
+  return info;
+}
+export function safeMusicPath(root: string, template: string, track: TrackMetadata): string {
+  const clean = (value: string) => value.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/g, "").slice(0, 120) || "Unknown";
+  const values: Record<string, string> = { AlbumArtist: track.albumArtist, Album: track.album, Artist: track.artists.join(", "), Title: track.title, Year: track.releaseDate?.slice(0, 4) ?? "Unknown", TrackNumber: String(track.trackNumber ?? 0) };
+  const relative = template.replace(/\{(AlbumArtist|Album|Artist|Title|Year|TrackNumber)(?::(\d+)d)?\}/g, (_, key: string, width?: string) => clean(width ? values[key].padStart(Number(width), "0") : values[key]));
+  const rawParts = relative.split(/[\\/]/);
+  if (rawParts.some(part => part === ".." || part === "." || !part)) throw new Error("Invalid path template");
+  const parts = rawParts.map(clean);
+  const destination = path.resolve(root, ...parts);
+  if (!destination.startsWith(path.resolve(root) + path.sep)) throw new Error("Path escapes destination");
+  return destination;
+}
+export async function tagVerifiedFlac(source: string, destination: string, track: TrackMetadata, expected: { bitDepth: number; sampleRate: number }, coverFile?: string) {
+  await verifyFlac(source, expected);
+  await mkdir(path.dirname(destination), { recursive: true });
+  const temp = `${destination}.${process.pid}.partial`;
+  await copyFile(source, temp);
+  try {
+    const tags: Record<string, string | undefined> = { TITLE: track.title, ARTIST: track.artists.join("; "), ALBUM: track.album, ALBUMARTIST: track.albumArtist, DATE: track.releaseDate, TRACKNUMBER: track.trackNumber?.toString(), DISCNUMBER: track.discNumber?.toString(), ISRC: track.isrc };
+    const args = ["--remove-all-tags", ...Object.entries(tags).filter((entry): entry is [string, string] => entry[1] !== undefined).map(([k, v]) => `--set-tag=${k}=${v}`)];
+    if (coverFile) args.push(`--import-picture-from=${coverFile}`);
+    await run("metaflac", [...args, temp]);
+    await verifyFlac(temp, expected);
+    await rename(temp, destination);
+  } catch (error) { await rm(temp, { force: true }); throw error; }
+}

@@ -23,6 +23,8 @@ services:
       MEDIA_SCAN_INTERVAL_SECONDS: ${MEDIA_SCAN_INTERVAL_SECONDS:-45}
       MEDIA_PROBE_TIMEOUT_SECONDS: ${MEDIA_PROBE_TIMEOUT_SECONDS:-20}
       NODE_OPTIONS: --max-old-space-size=384
+      MORNYE_API_URL: http://mornye:8000
+      MORNYE_API_TOKEN: ${MORNYE_API_TOKEN}
     ports:
       - "127.0.0.1:4000:4000"
       - "51413:51413/tcp"
@@ -42,3 +44,16 @@ services:
       timeout: 25s
       retries: 5
       start_period: 90s
+  mornye:
+    image: ghcr.io/mornyeapp/mornye-python@sha256:b158e64b084ce52c4320feaaa1df99c7b898d36488b6dfd1550a58c8177535b5
+    command: ["--web", "--host", "0.0.0.0", "--port", "8000"]
+    restart: unless-stopped
+    shm_size: 1gb
+    environment:
+      MORNYE_REGISTRIES: ${MORNYE_REGISTRIES:-https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json}
+      MORNYE_WEB_TOKEN: ${MORNYE_API_TOKEN}
+      MORNYE_DOWNLOAD_DIR: /app/downloads
+      MORNYE_PROGRESS_BARS: "0"
+    volumes:
+      - /var/lib/awosanmo/mornye-data:/home/mornye/.mornye
+      - /var/lib/awosanmo/music-downloads:/app/downloads

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Files, HardDrive, LayoutGrid, LogOut, Server, Upload, X } from "lucide-react";
+import { Files, HardDrive, LayoutGrid, LogOut, Music2, Server, Upload, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
@@ -142,6 +142,7 @@ function StorageQuota() {
 const NAV: { icon: typeof Files; href: string; label: string }[] = [
   { icon: LayoutGrid, href: "/", label: "Dashboard" },
   { icon: Files, href: "/files", label: "Files" },
+  { icon: Music2, href: "/music", label: "Music" },
   { icon: Server, href: "/system", label: "System" },
 ];
 

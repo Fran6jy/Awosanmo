@@ -44,5 +44,7 @@ export const config = {
   // Per-user storage quota (bytes). 0 = unlimited. New users get the default.
   defaultQuotaBytes: Number(process.env.DEFAULT_QUOTA_BYTES ?? 20 * 1024 * 1024 * 1024),
   // Max size for a single add-by-URL fetch.
-  maxRemoteBytes: Number(process.env.MAX_REMOTE_BYTES ?? 8 * 1024 * 1024 * 1024)
+  maxRemoteBytes: Number(process.env.MAX_REMOTE_BYTES ?? 8 * 1024 * 1024 * 1024),
+  mornyeApiUrl: process.env.MORNYE_API_URL ?? "",
+  mornyeApiToken: process.env.MORNYE_API_TOKEN ?? ""
 };

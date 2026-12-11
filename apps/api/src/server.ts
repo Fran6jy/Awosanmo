@@ -38,6 +38,7 @@ import { webdavRoutes } from "./modules/webdav/routes.js";
 import { issueWebdavPassword, revokeWebdav, webdavStatus } from "./modules/webdav/credentials.js";
 import { reconcileDownloadStorage } from "./modules/storage/reconcileStorage.js";
 import { wallpaperRoutes } from "./modules/account/wallpaperRoutes.js";
+import { musicRoutes, startMusicImports } from "./modules/music/routes.js";
 
 // swagger-ui-express is CommonJS; load via createRequire for reliable interop.
 const swaggerUi = createRequire(import.meta.url)("swagger-ui-express") as {
@@ -47,6 +48,7 @@ const swaggerUi = createRequire(import.meta.url)("swagger-ui-express") as {
 
 fs.mkdirSync(config.dataDir, { recursive: true });
 migrate();
+startMusicImports();
 ensureAdminUser();
 reconcileDownloadStorage();
 
@@ -67,7 +69,7 @@ app.use(helmet({
       "upgrade-insecure-requests": null,
       "frame-src": ["'self'", "blob:"],
       "child-src": ["'self'", "blob:"],
-      "img-src": ["'self'", "data:", "blob:"],
+      "img-src": ["'self'", "data:", "blob:", "https://*.dzcdn.net", "https://*.mzstatic.com"],
       // hls.js plays via MSE (blob: media source) and a blob: web worker — the
       // helmet defaults ('self') block both, which silently freezes playback.
       "media-src": ["'self'", "blob:", "data:"],
@@ -175,6 +177,7 @@ app.use("/api/search", requireAuth, searchRoutes);
 app.use("/api/uploads", requireAuth, uploadRoutes);
 app.use("/api/folders", requireAuth, folderRoutes);
 app.use("/api/wishlist", requireAuth, wishlistRoutes);
+app.use("/api/music", requireAuth, musicRoutes);
 // Token-authenticated so the browser can download by navigation (no header).
 app.get("/api/zip", zipDownload);
 // Only issue a media token if the caller owns the file.

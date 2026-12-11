@@ -19,6 +19,7 @@ const FileViewer = lazy(() => import("./pages/FileViewer").then((module) => ({ d
 const TorrentDetail = lazy(() => import("./pages/TorrentDetail").then((module) => ({ default: module.TorrentDetail })));
 const FilesPage = lazy(() => import("./pages/FilesPage").then((module) => ({ default: module.FilesPage })));
 const SystemPage = lazy(() => import("./pages/SystemPage").then((module) => ({ default: module.SystemPage })));
+const MusicPage = lazy(() => import("./pages/MusicPage").then((module) => ({ default: module.MusicPage })));
 
 function Page({ children }: { children: React.ReactNode }) {
   return <Suspense fallback={<div className="grid min-h-screen place-items-center text-slate-400">Loading...</div>}>{children}</Suspense>;
@@ -29,6 +30,7 @@ const router = createBrowserRouter([
   { path: "/", element: <Page><Dashboard /></Page> },
   { path: "/files", element: <Page><FilesPage /></Page> },
   { path: "/system", element: <Page><SystemPage /></Page> },
+  { path: "/music", element: <Page><MusicPage /></Page> },
   { path: "/login", element: <Page><Login /></Page> },
   { path: "/torrents/:id", element: <Page><TorrentDetail /></Page> },
   { path: "/watch/:id", element: <Page><Player /></Page> },

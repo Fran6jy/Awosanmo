@@ -11,6 +11,20 @@ db.pragma("foreign_keys = ON");
 export function migrate() {
   fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
   db.exec(`
+    CREATE TABLE IF NOT EXISTS music_imports (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      metadata_json TEXT NOT NULL,
+      source_path TEXT NOT NULL,
+      destination_path TEXT,
+      status TEXT NOT NULL DEFAULT 'queued',
+      error TEXT,
+      bit_depth INTEGER,
+      sample_rate INTEGER,
+      created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+      updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
+    CREATE INDEX IF NOT EXISTS idx_music_imports_user ON music_imports(user_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,

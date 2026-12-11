@@ -1,0 +1,164 @@
+import { Router } from "express";
+import { z } from "zod";
+import { mockProvider } from "./mockProvider.js";
+import { resolveAudio } from "./waterfall.js";
+import { WATERFALL } from "./types.js";
+import { randomUUID } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import multer from "multer";
+import { config } from "../../config.js";
+import { db } from "../../db/schema.js";
+import { safeMusicPath, tagVerifiedFlac, readStreamInfo } from "./flac.js";
+import { searchCatalog } from "./catalog.js";
+import { DEFAULT_REGISTRY, readRegistry } from "./registry.js";
+import { allowedMusicUrl, mornyeConfigured, mornyeRequest } from "./mornye.js";
+
+export const musicRoutes = Router();
+const incoming = path.resolve(config.dataDir, "music-incoming");
+fs.mkdirSync(incoming, { recursive: true });
+const upload = multer({ dest: incoming, limits: { fileSize: config.maxUploadBytes, files: 1 } });
+const metadataSchema = z.object({ title: z.string().trim().min(1).max(300), artists: z.array(z.string().trim().min(1)).min(1), album: z.string().trim().min(1), albumArtist: z.string().trim().min(1), releaseDate: z.string().optional(), trackNumber: z.number().int().positive().optional(), discNumber: z.number().int().positive().optional(), isrc: z.string().optional() });
+const libraryRoot = path.resolve(config.dataDir, "music-library");
+const defaultTemplate = "{AlbumArtist}/{Album} ({Year})/{TrackNumber:02d} - {Title}.flac";
+let activeImports = 0;
+async function drainImports() {
+  while (activeImports < 2) {
+    const job = db.prepare("SELECT * FROM music_imports WHERE status = 'queued' ORDER BY created_at, id LIMIT 1").get() as any;
+    if (!job) return;
+    db.prepare("UPDATE music_imports SET status = 'processing', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(job.id);
+    activeImports++;
+    void (async () => {
+      try {
+        const metadata = metadataSchema.parse(JSON.parse(job.metadata_json));
+        const info = await readStreamInfo(job.source_path);
+        const destination = safeMusicPath(path.join(libraryRoot, job.user_id), defaultTemplate, metadata);
+        if (fs.existsSync(destination)) throw new Error("Destination already exists");
+        await tagVerifiedFlac(job.source_path, destination, metadata, { bitDepth: info.bitDepth, sampleRate: info.sampleRate });
+        db.prepare("UPDATE music_imports SET status = 'complete', destination_path = ?, bit_depth = ?, sample_rate = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(destination, info.bitDepth, info.sampleRate, job.id);
+        fs.rmSync(job.source_path, { force: true });
+      } catch (error) {
+        db.prepare("UPDATE music_imports SET status = 'failed', error = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(error instanceof Error ? error.message.slice(0, 500) : "Import failed", job.id);
+      } finally { activeImports--; void drainImports(); }
+    })();
+  }
+}
+export function startMusicImports() {
+  db.prepare("UPDATE music_imports SET status = 'queued' WHERE status = 'processing'").run();
+  void drainImports();
+}
+musicRoutes.get("/imports", (req: any, res) => res.json(db.prepare("SELECT id, metadata_json, status, error, bit_depth, sample_rate, created_at, updated_at FROM music_imports WHERE user_id = ? ORDER BY created_at DESC LIMIT 100").all(req.user.id)));
+musicRoutes.get("/imports/:id/file", (req: any, res) => {
+  const job = db.prepare("SELECT destination_path, status FROM music_imports WHERE id = ? AND user_id = ?").get(req.params.id, req.user.id) as { destination_path: string | null; status: string } | undefined;
+  if (!job || job.status !== "complete" || !job.destination_path) return res.sendStatus(404);
+  const allowed = path.resolve(libraryRoot, req.user.id) + path.sep;
+  if (!path.resolve(job.destination_path).startsWith(allowed)) return res.sendStatus(404);
+  res.download(job.destination_path);
+});
+musicRoutes.post("/imports", upload.single("file"), async (req: any, res) => {
+  const file = req.file as { path: string } | undefined;
+  let metadata: unknown = null;
+  try { metadata = JSON.parse(typeof req.body.metadata === "string" ? req.body.metadata : "null"); } catch { /* Invalid metadata is handled below. */ }
+  const parsed = metadataSchema.safeParse(metadata);
+  if (!file || !parsed.success) { if (file) fs.rmSync(file.path, { force: true }); return res.status(400).json({ error: "FLAC file and valid metadata required" }); }
+  try {
+    await readStreamInfo(file.path);
+    const id = randomUUID();
+    db.prepare("INSERT INTO music_imports (id, user_id, metadata_json, source_path) VALUES (?, ?, ?, ?)").run(id, req.user.id, JSON.stringify(parsed.data), file.path);
+    void drainImports();
+    res.status(202).json({ id, status: "queued" });
+  } catch { fs.rmSync(file.path, { force: true }); res.status(400).json({ error: "Invalid FLAC file" }); }
+});
+musicRoutes.post("/imports/:id/retry", (req: any, res) => {
+  const result = db.prepare("UPDATE music_imports SET status = 'queued', error = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'failed'").run(req.params.id, req.user.id) as { changes: number };
+  if (!result.changes) return res.sendStatus(409);
+  void drainImports(); res.json({ status: "queued" });
+});
+musicRoutes.post("/imports/:id/pause", (req: any, res) => {
+  const result = db.prepare("UPDATE music_imports SET status = 'paused', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'queued'").run(req.params.id, req.user.id) as { changes: number };
+  res.status(result.changes ? 200 : 409).json({ status: result.changes ? "paused" : "unchanged" });
+});
+musicRoutes.post("/imports/:id/resume", (req: any, res) => {
+  const result = db.prepare("UPDATE music_imports SET status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id = ? AND user_id = ? AND status = 'paused'").run(req.params.id, req.user.id) as { changes: number };
+  if (result.changes) void drainImports();
+  res.status(result.changes ? 200 : 409).json({ status: result.changes ? "queued" : "unchanged" });
+});
+musicRoutes.get("/providers", (_req, res) => res.json([{ id: "mock", name: "Demo catalog", enabled: true, installed: true }]));
+musicRoutes.get("/registry", async (req, res) => {
+  try { res.json(await readRegistry(typeof req.query.url === "string" ? req.query.url : DEFAULT_REGISTRY)); }
+  catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "Invalid registry" }); }
+});
+musicRoutes.post("/registry/install", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  const url = typeof req.body?.url === "string" ? req.body.url : "";
+  try {
+    await readRegistry(url);
+    const result = await mornyeRequest("/api/add_registry", "POST", [url], 120000) as { result?: { ok?: boolean; error?: string } };
+    if (!result.result?.ok) return res.status(502).json({ error: result.result?.error ?? "Mornye could not install registry" });
+    res.json({ installed: true });
+  } catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "Registry installation failed" }); }
+});
+musicRoutes.get("/mornye/status", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  if (!mornyeConfigured()) return res.json({ connected: false, providers: [] });
+  try { const data = await mornyeRequest("/api/v1/extensions") as { providers?: unknown[] }; res.json({ connected: true, providers: data.providers ?? [] }); }
+  catch (error) { res.status(502).json({ connected: false, error: error instanceof Error ? error.message : "Mornye unavailable" }); }
+});
+musicRoutes.post("/mornye/downloads", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES"]).default("LOSSLESS") }).safeParse(req.body);
+  if (!parsed.success || !allowedMusicUrl(parsed.data.url)) return res.status(400).json({ error: "Use a supported music track, album, or playlist HTTPS URL" });
+  try { res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", parsed.data)); }
+  catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
+});
+musicRoutes.get("/mornye/downloads", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  try { res.json(await mornyeRequest("/api/v1/downloads")); }
+  catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
+});
+const mornyeLibrary = path.resolve(config.dataDir, "music-downloads");
+const audioSuffix = /\.(flac|mp3|m4a|alac|wav|aiff|ogg|opus)$/i;
+musicRoutes.get("/mornye/files", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  const files: { path: string; size: number; modified: number }[] = [];
+  async function walk(folder: string, depth: number) {
+    if (depth > 5 || files.length >= 200) return;
+    const entries = await fs.promises.readdir(folder, { withFileTypes: true }).catch(() => []);
+    for (const entry of entries) {
+      if (files.length >= 200) break;
+      const absolute = path.join(folder, entry.name);
+      if (entry.isDirectory()) await walk(absolute, depth + 1);
+      else if (entry.isFile() && audioSuffix.test(entry.name)) {
+        const stat = await fs.promises.stat(absolute);
+        files.push({ path: path.relative(mornyeLibrary, absolute).replace(/\\/g, "/"), size: stat.size, modified: stat.mtimeMs });
+      }
+    }
+  }
+  await walk(mornyeLibrary, 0);
+  res.json(files.sort((a, b) => b.modified - a.modified));
+});
+musicRoutes.get("/mornye/files/download", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  if (typeof req.query.path !== "string" || !audioSuffix.test(req.query.path)) return res.sendStatus(400);
+  const target = path.resolve(mornyeLibrary, req.query.path);
+  if (!target.startsWith(mornyeLibrary + path.sep)) return res.sendStatus(404);
+  const actual = await fs.promises.realpath(target).catch(() => "");
+  if (!actual.startsWith(mornyeLibrary + path.sep)) return res.sendStatus(404);
+  res.download(actual);
+});
+musicRoutes.get("/search", async (req, res) => {
+  const query = z.string().trim().min(1).max(300).safeParse(req.query.q);
+  if (!query.success) return res.status(400).json({ error: "Invalid query" });
+  res.json(await searchCatalog(query.data));
+});
+musicRoutes.post("/resolve", async (req, res) => {
+  const schema = z.object({
+    track: z.object({ title: z.string(), artists: z.array(z.string()).min(1), album: z.string(), albumArtist: z.string(), durationMs: z.number().optional(), isrc: z.string().optional() }).passthrough(),
+    settings: z.object({ providerPriority: z.array(z.string()), ceiling: z.enum(WATERFALL as [typeof WATERFALL[number], ...typeof WATERFALL[number][]]), allowLossy: z.boolean() })
+  });
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) return res.status(400).json({ error: "Invalid resolution request" });
+  const result = await resolveAudio(parsed.data.track, [mockProvider], parsed.data.settings);
+  // Do not return provider URLs to the browser. Acquisition must happen on the server.
+  res.json(result ? { providerId: result.providerId, tier: result.tier, track: result.track, quality: result.verifiedQuality, mock: true } : null);
+});
