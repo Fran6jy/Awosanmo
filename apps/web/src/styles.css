@@ -1171,3 +1171,12 @@ body {
 .menubar-menu { background: rgba(248,249,251,.94); }
 :root[data-theme="dark"] .menubar-menu { background: rgba(34,38,46,.94); }
 .storage-summary > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) {
+  .finder-toolbar.music-toolbar { display: flex !important; }
+  .music-title { display: none; }
+  .music-search { flex-wrap: nowrap; }
+  .desktop-command { position: relative !important; top: auto !important; left: auto !important; transform: none !important; width: 100% !important; margin: 8px 0 12px; }
+}
+@media (max-width: 1023px) {
+  :root:not([data-theme="dark"]) nav.fixed.bottom-0 { border-color: rgba(25,43,64,.1); background: rgba(246,248,252,.86); }
+}
