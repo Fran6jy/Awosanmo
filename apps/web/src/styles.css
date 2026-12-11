@@ -1093,5 +1093,5 @@ body {
 .os-dock .dock-app:hover + .dock-app, .os-dock .dock-app:has(+ .dock-app:hover) { transform: translateY(-4px) scale(1.09); }
 @media (prefers-reduced-motion: reduce) { .dock-app, .os-dock .dock-app:hover, .os-dock .dock-app:hover + .dock-app { transform: none !important; } }
 .desktop-command .btn-primary, .bg-accent { background-color: #2563eb; }
-.desktop-command { width: min(640px, calc(100% - 380px)) !important; min-width: 320px; }
-@media (max-width: 1023px) { .desktop-command { width: calc(100% - 32px) !important; } }
+.desktop-command { width: min(640px, calc(100% - 300px)) !important; }
+@media (max-width: 700px) { .desktop-command { width: calc(100% - 32px) !important; } }
