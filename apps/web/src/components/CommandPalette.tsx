@@ -93,7 +93,7 @@ export function CommandPalette({ showTrigger = true }: { showTrigger?: boolean }
 function ResultIcon({ type }: { type: string }) {
   if (type === "torrent") return <Gauge className="h-5 w-5 text-stream" />;
   if (type === "video") return <Film className="h-5 w-5 text-stream" />;
-  if (type === "action") return <Activity className="h-5 w-5 text-violet-300" />;
-  if (type === "system") return <Server className="h-5 w-5 text-violet-300" />;
+  if (type === "action") return <Activity className="h-5 w-5 text-blue-600" />;
+  if (type === "system") return <Server className="h-5 w-5 text-blue-600" />;
   return <File className="h-5 w-5 text-slate-400" />;
 }

@@ -607,7 +607,7 @@ body {
 }
 .desktop-command .field { border-color: rgba(25,43,64,.1); background: rgba(255,255,255,.7); color: #17202b; }
 .desktop-command .field::placeholder { color: rgba(34,51,70,.52); }
-.desktop-command .btn-primary { background: #1677c8; box-shadow: none; }
+.desktop-command .btn-primary { background: #2563eb; box-shadow: none; }
 .desktop-command .btn-ghost { border-color: rgba(25,43,64,.1); background: rgba(255,255,255,.58); color: #223246; }
 
 .desktop-status { right: 24px; bottom: 82px; gap: 13px; padding: 7px 11px; border: 1px solid rgba(255,255,255,.2); border-radius: 999px; color: rgba(255,255,255,.88); font-size: 12px; background: rgba(11,20,31,.55); box-shadow: 0 8px 24px -12px rgba(0,0,0,.7); backdrop-filter: blur(16px) saturate(140%); }
@@ -660,7 +660,7 @@ body {
 :root:not([data-theme="dark"]) .bg-accent,
 :root:not([data-theme="dark"]) .bg-accent2,
 :root:not([data-theme="dark"]) .bg-stream,
-:root:not([data-theme="dark"]) .btn-primary { background: #1677c8 !important; }
+:root:not([data-theme="dark"]) .btn-primary { background: #2563eb !important; }
 :root:not([data-theme="dark"]) .text-accent,
 :root:not([data-theme="dark"]) .text-accent2,
 :root:not([data-theme="dark"]) .text-stream { color: #126eb9 !important; }
@@ -897,7 +897,7 @@ body {
   .finder-actionbar form input,
   .finder-actionbar form button { height: 42px; min-height: 42px; }
   .finder-actionbar > .flex > div:last-child > button { height: 44px; min-height: 44px; padding-inline: 5px; border-radius: 9px; font-size: 11px; line-height: 1.15; }
-  .finder-actionbar .clipboard-paste { grid-column: 1 / -1; color: #fff; background: #1677c8; }
+  .finder-actionbar .clipboard-paste { grid-column: 1 / -1; color: #fff; background: #2563eb; }
   .finder-content article { min-height: 58px; padding-block: 8px; }
   .finder-content article .h-10.w-10 { width: 36px; height: 36px; border-radius: 9px; }
   .viewer-header > div { min-height: 58px; gap: 6px; padding: 7px 8px; }
@@ -1046,3 +1046,50 @@ body {
 @keyframes lock-shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
 @media (prefers-reduced-motion: reduce) { .lock-panel, .lock-error:not(:empty) { animation: none; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* ---- Top-5 polish: Spotlight bar, real menu bar, dock icons, single accent ---- */
+.desktop-command { top: 24vh !important; bottom: auto !important; width: min(640px, calc(100% - 36px)) !important; padding: 0 !important; border: 0 !important; background: none !important; box-shadow: none !important; backdrop-filter: none !important; }
+.spotlight { display: flex; height: 56px; align-items: center; gap: 12px; padding: 0 10px 0 18px; border: 1px solid rgba(255,255,255,.6); border-radius: 16px; background: rgba(246,248,252,.72); box-shadow: 0 30px 80px -24px rgba(10,25,45,.6), inset 0 1px rgba(255,255,255,.8); backdrop-filter: blur(34px) saturate(180%); }
+.spotlight:focus-within { box-shadow: 0 30px 80px -24px rgba(10,25,45,.6), 0 0 0 4px rgba(37,99,235,.28), inset 0 1px rgba(255,255,255,.8); }
+.spotlight-icon { width: 20px; height: 20px; flex: none; color: #5b6878; }
+.spotlight input { min-width: 0; flex: 1; border: 0; color: #111820; font-size: 19px; background: transparent; outline: none; }
+.spotlight input::placeholder { color: rgba(30,44,62,.5); }
+.spotlight-go, .spotlight-upload { display: inline-flex; height: 36px; flex: none; align-items: center; gap: 8px; border-radius: 10px; padding: 0 12px; font-size: 13px; font-weight: 600; }
+.spotlight-go { color: #fff; background: #2563eb; }
+.spotlight-go:hover:not(:disabled) { background: #1d4ed8; }
+.spotlight-go:disabled { color: #6b7686; background: rgba(100,116,139,.16); }
+.spotlight-go kbd { border-radius: 4px; padding: 0 4px; font: inherit; font-size: 11px; background: rgba(255,255,255,.22); }
+.spotlight-upload { color: #2b3949; background: rgba(255,255,255,.7); border: 1px solid rgba(25,43,64,.1); }
+.spotlight-upload:hover { background: #fff; }
+.spotlight-progress { height: 3px; margin: 8px 14px 0; overflow: hidden; border-radius: 3px; background: rgba(255,255,255,.4); }
+.spotlight-progress div { height: 100%; background: #2563eb; transition: width .2s; }
+:root[data-theme="dark"] .spotlight { border-color: rgba(255,255,255,.16); background: rgba(28,32,40,.72); }
+:root[data-theme="dark"] .spotlight input { color: #f5f7fa; }
+:root[data-theme="dark"] .spotlight input::placeholder { color: rgba(255,255,255,.45); }
+:root[data-theme="dark"] .spotlight-upload { color: #e6ebf2; border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.08); }
+
+.menubar-item { display: inline-flex; height: 24px; align-items: center; border-radius: 5px; padding: 0 9px; color: inherit; }
+.menubar-item:hover, .menubar-item.is-open { background: rgba(0,0,0,.09); }
+:root[data-theme="dark"] .menubar-item:hover, :root[data-theme="dark"] .menubar-item.is-open { background: rgba(255,255,255,.14); }
+.menubar-menu { position: absolute; top: 28px; left: 0; z-index: 60; min-width: 230px; padding: 5px; border: 1px solid rgba(255,255,255,.55); border-radius: 10px; color: #111820; font-size: 13px; background: rgba(246,248,251,.82); box-shadow: 0 18px 50px -12px rgba(0,0,0,.4), 0 0 0 .5px rgba(0,0,0,.12); backdrop-filter: blur(30px) saturate(180%); animation: menubar-in .12s ease-out; }
+.menubar-menu button { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 18px; border-radius: 5px; padding: 4px 10px; text-align: left; }
+.menubar-menu button:hover, .menubar-menu button:focus-visible { color: #fff; background: #2563eb; outline: none; }
+.menubar-menu kbd { font: inherit; opacity: .55; }
+.menubar-menu hr { margin: 5px 10px; border: 0; border-top: 1px solid rgba(0,0,0,.1); }
+:root[data-theme="dark"] .menubar-menu { border-color: rgba(255,255,255,.12); color: #eef2f7; background: rgba(36,40,48,.82); }
+:root[data-theme="dark"] .menubar-menu hr { border-color: rgba(255,255,255,.12); }
+@keyframes menubar-in { from { opacity: 0; transform: translateY(-3px); } }
+.os-menubar .status-dot::before { margin-right: 0; }
+
+/* Dock: each app has its own icon colour with depth; hover magnifies like macOS. */
+.dock-app { transition: transform .18s cubic-bezier(.2,.8,.2,1) !important; background-image: linear-gradient(180deg, rgba(255,255,255,.28), transparent 55%), var(--dock-fill) !important; }
+.dock-app svg { filter: drop-shadow(0 1px 1px rgba(0,0,0,.25)); }
+.dock-dashboard { --dock-fill: linear-gradient(160deg, #5ac8fa, #0a84ff); }
+.dock-files { --dock-fill: linear-gradient(160deg, #6fd3ff, #1e7bf2); }
+.dock-music { --dock-fill: linear-gradient(160deg, #ff6b81, #fa2d48); }
+.dock-system { --dock-fill: linear-gradient(160deg, #b8c2cf, #6e7b8c); }
+.dock-home { --dock-fill: linear-gradient(160deg, #ffffff, #e9eef4); }
+.os-dock:hover .dock-app:hover { transform: translateY(-10px) scale(1.22) !important; }
+.os-dock .dock-app:hover + .dock-app, .os-dock .dock-app:has(+ .dock-app:hover) { transform: translateY(-4px) scale(1.09); }
+@media (prefers-reduced-motion: reduce) { .dock-app, .os-dock .dock-app:hover, .os-dock .dock-app:hover + .dock-app { transform: none !important; } }
+.desktop-command .btn-primary, .bg-accent { background-color: #2563eb; }

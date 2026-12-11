@@ -273,7 +273,7 @@ export function FilesPage() {
     ghost.textContent = ids.length === 1 ? "Move 1 file" : `Move ${ids.length} files`;
     Object.assign(ghost.style, {
       position: "fixed", top: "-1000px", left: "-1000px", padding: "8px 14px", borderRadius: "10px",
-      background: "#6366F1", color: "#fff", fontSize: "13px", fontWeight: "700", fontFamily: "inherit",
+      background: "#2563EB", color: "#fff", fontSize: "13px", fontWeight: "700", fontFamily: "inherit",
       boxShadow: "0 10px 30px rgba(0,0,0,.5)", pointerEvents: "none", zIndex: "9999",
     });
     document.body.appendChild(ghost);
@@ -440,7 +440,7 @@ export function FilesPage() {
             >
               <span />
               <button onClick={() => setFolderId(f.id)} className="flex min-w-0 items-center gap-3 text-left">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet/15 text-violet-300"><Folder className="h-5 w-5" /></span>
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-violet/15 text-blue-600"><Folder className="h-5 w-5" /></span>
                 <span className="truncate font-semibold text-white">{f.name}{dropFolder === f.id ? <span className="ml-2 text-xs font-medium text-accent2">Drop to move here</span> : null}</span>
               </button>
               <span className="hidden text-sm text-slate-400 md:block">Folder</span>
@@ -536,7 +536,7 @@ function FileGlyph({ file }: { file: FileRow }) {
   const kind = previewKind(file);
   const base = "grid h-10 w-10 shrink-0 place-items-center rounded-xl";
   if (kind === "video") return <span className={`${base} bg-emerald-500/15 text-emerald-300`}><Film className="h-5 w-5" /></span>;
-  if (kind === "audio") return <span className={`${base} bg-violet/20 text-violet-300`}><Music className="h-5 w-5" /></span>;
+  if (kind === "audio") return <span className={`${base} bg-violet/20 text-blue-600`}><Music className="h-5 w-5" /></span>;
   if (kind === "image") return <span className={`${base} bg-sky-400/15 text-sky-300`}><ImageIcon className="h-5 w-5" /></span>;
   if (kind === "pdf" || kind === "epub" || kind === "text") return <span className={`${base} bg-rose-400/15 text-rose-300`}><FileText className="h-5 w-5" /></span>;
   return <span className={`${base} bg-white/10 text-slate-300`}><FileArchive className="h-5 w-5" /></span>;
@@ -573,7 +573,7 @@ function MovePicker({ onClose, onPick, excludedId }: { onClose: () => void; onPi
         <nav className="mt-3 flex items-center gap-1 overflow-x-auto text-sm text-slate-400"><button onClick={() => setParent("root")} className="px-2 py-1">Library</button>{trail.map((f) => <span key={f.id} className="flex items-center"><ChevronRight className="h-4 w-4" /><button onClick={() => setParent(f.id)} className="px-2 py-1">{f.name}</button></span>)}</nav>
         <div className="mt-3 max-h-72 space-y-1 overflow-auto border-y border-line py-2">
           {(listing.data?.folders ?? []).filter((f) => f.id !== excludedId).map((f) => (
-            <button key={f.id} onDoubleClick={() => setParent(f.id)} onClick={() => setParent(f.id)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-slate-200 transition hover:bg-white/10"><Folder className="h-4 w-4 text-violet-300" /> <span className="flex-1">{f.name}</span><ChevronRight className="h-4 w-4" /></button>
+            <button key={f.id} onDoubleClick={() => setParent(f.id)} onClick={() => setParent(f.id)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-slate-200 transition hover:bg-white/10"><Folder className="h-4 w-4 text-blue-600" /> <span className="flex-1">{f.name}</span><ChevronRight className="h-4 w-4" /></button>
           ))}
           {!listing.data?.folders.length ? <p className="px-3 py-4 text-center text-sm text-slate-400">No subfolders here.</p> : null}
         </div>

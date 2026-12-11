@@ -15,9 +15,9 @@ export default {
         line: "#FFFFFF14", // 8% white — hairline borders on dark
         // Accents
         stream: "#22C55E", // play / progress / success
-        accent: "#6366F1", // primary indigo
-        accent2: "#818CF8",
-        violet: "#8B5CF6"
+        accent: "#2563EB", // primary blue, shared with every app window
+        accent2: "#3B82F6",
+        violet: "#1D4ED8"
       },
       boxShadow: {
         glass: "0 24px 60px -24px rgba(0,0,0,.7)",

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, setTokens } from "../lib/api";
+import { cachedWallpaper } from "../components/Shell";
 
 type Session = { token: string };
 type LoginResult = Session | { twoFactorRequired: true; ticket: string };
@@ -68,7 +69,7 @@ export function Login() {
   const hint = ticket ? "Enter the 6-digit code from your authenticator app." : mode === "login" ? "Sign in to your private cloud." : "Your files stay private to your account.";
 
   return (
-    <main className="lock-screen">
+    <main className="lock-screen" style={(() => { const w = cachedWallpaper(); return w ? { backgroundImage: `linear-gradient(rgba(6,12,24,.08), rgba(6,12,24,.42)), url(${w})` } : undefined; })()}>
       <div className="lock-clock" aria-hidden="true">
         <span>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}</span>
         <strong>{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</strong>

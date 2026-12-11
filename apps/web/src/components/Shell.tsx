@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Files, HardDrive, LayoutGrid, LogOut, Music2, Server, Upload, X } from "lucide-react";
+import { Files, HardDrive, LayoutGrid, LogOut, Music2, Search, Server, Upload, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
@@ -132,7 +132,7 @@ function StorageQuota() {
         <span className="shrink-0 font-mono text-slate-400">{formatBytes(used)} / {quota?.unlimited ? "unlimited" : formatBytes(total)}</span>
       </div>
       <div className="storage-meter mt-2 h-2 overflow-hidden rounded-full bg-slate-400/25">
-        <div className="h-full rounded-full bg-gradient-to-r from-accent to-violet transition-all" style={{ width: `${pct}%` }} />
+        <div className="h-full rounded-full bg-[#2563eb] transition-all" style={{ width: `${pct}%` }} />
       </div>
       <p className="storage-free mt-1 truncate text-xs text-slate-400">{storage.isLoading ? "Checking disk..." : quota?.unlimited ? `${formatBytes(storage.data?.available ?? 0)} disk free` : `${formatBytes(available)} quota free`}</p>
     </div>
@@ -151,14 +151,14 @@ function DesktopDock() {
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
     <nav className="os-dock fixed bottom-3 left-1/2 z-40 hidden -translate-x-1/2 items-end gap-2 px-3 py-2 lg:flex" aria-label="Applications">
-      <Link to="/" aria-label="Awosanmo dashboard" title="Awosanmo" className="dock-app"><Logo className="h-11 w-11" rounded="rounded-[12px]" /></Link>
+      <Link to="/" aria-label="Awosanmo dashboard" title="Awosanmo" className="dock-app dock-home"><Logo className="h-11 w-11" rounded="rounded-[12px]" /></Link>
       <span className="mx-0.5 h-9 w-px bg-white/15" aria-hidden="true" />
         {NAV.map(({ icon: Icon, href, label }) => {
           const active = isActive(href);
           return (
             <Link
               key={href} to={href} aria-label={label} title={label}
-              className={`dock-app group ${active ? "is-active" : ""}`}
+              className={`dock-app dock-${label.toLowerCase()} group ${active ? "is-active" : ""}`}
             >
               <Icon className="h-5 w-5" />
               <span className="dock-tooltip">{label}</span>
@@ -166,11 +166,6 @@ function DesktopDock() {
             </Link>
           );
         })}
-      <span className="mx-0.5 h-9 w-px bg-white/15" aria-hidden="true" />
-      <button onClick={() => logout()} className="dock-app hover:!text-rose-400" aria-label="Log out" title="Log out">
-        <LogOut className="h-5 w-5" />
-        <span className="dock-tooltip">Log out</span>
-      </button>
     </nav>
   );
 }
@@ -185,18 +180,75 @@ function WindowControls() {
   );
 }
 
+type MenuEntry = { label: string; shortcut?: string; onSelect: () => void } | "divider";
+function MenuBarMenu({ label, bold, entries }: { label: ReactNode; bold?: boolean; entries: MenuEntry[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: Event) => { if (!ref.current?.contains(event.target as Node)) setOpen(false); };
+    const escape = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
+    document.addEventListener("pointerdown", close); document.addEventListener("keydown", escape);
+    return () => { document.removeEventListener("pointerdown", close); document.removeEventListener("keydown", escape); };
+  }, [open]);
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen(!open)} className={`menubar-item ${bold ? "font-bold" : ""} ${open ? "is-open" : ""}`}>{label}</button>
+      {open && <div role="menu" className="menubar-menu">
+        {entries.map((entry, index) => entry === "divider" ? <hr key={index} /> : (
+          <button key={entry.label} role="menuitem" type="button" onClick={() => { setOpen(false); entry.onSelect(); }}>
+            <span>{entry.label}</span>{entry.shortcut && <kbd>{entry.shortcut}</kbd>}
+          </button>
+        ))}
+      </div>}
+    </div>
+  );
+}
+
+function MenuBarClock() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 10_000); return () => clearInterval(timer); }, []);
+  return <time dateTime={now.toISOString()} className="tabular-nums">{now.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" })}&nbsp;&nbsp;{now.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>;
+}
+
 function MenuBar() {
   const { pathname } = useLocation();
-  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Dashboard";
+  const nav = useNavigate();
+  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Finder";
+  const openSearch = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
+  const toggleTheme = () => {
+    const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next); localStorage.setItem("awosanmo-macos-theme", next);
+  };
+  const go: MenuEntry[] = [
+    { label: "Desktop", onSelect: () => nav("/") },
+    { label: "Files", onSelect: () => nav("/files") },
+    { label: "Music", onSelect: () => nav("/music") },
+    { label: "System", onSelect: () => nav("/system") },
+  ];
   return (
-    <div className="os-menubar fixed inset-x-0 top-0 z-40 hidden h-8 items-center justify-between px-4 text-xs lg:flex">
-      <div className="flex items-center gap-4">
-        <Link to="/" className="flex items-center gap-2 font-bold"><Logo className="h-4 w-4" rounded="rounded-[5px]" /> Awosanmo</Link>
-        <span className="font-semibold">{page}</span>
-        <Link to="/files" className="text-slate-400 transition hover:text-white">File</Link>
-        <button type="button" className="text-slate-400 transition hover:text-white" onClick={() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }))}>Find</button>
+    <div className="os-menubar fixed inset-x-0 top-0 z-40 hidden h-8 items-center justify-between px-2 text-[13px] lg:flex">
+      <div className="flex items-center">
+        <MenuBarMenu label={<Logo className="h-4 w-4" rounded="rounded-[5px]" />} entries={[
+          { label: "About Awosanmo", onSelect: () => nav("/system") },
+          "divider",
+          { label: "System Settings…", onSelect: () => nav("/system") },
+          { label: "Toggle Appearance", onSelect: toggleTheme },
+          "divider",
+          { label: "Lock Screen", shortcut: "⌃⌘Q", onSelect: () => logout() },
+          { label: "Log Out…", shortcut: "⇧⌘Q", onSelect: () => logout() },
+        ]} />
+        <MenuBarMenu label={page} bold entries={[{ label: `About ${page}`, onSelect: () => nav("/system") }, "divider", { label: "Close Window", shortcut: "⌘W", onSelect: () => nav("/") }]} />
+        <MenuBarMenu label="File" entries={[{ label: "Open Files", onSelect: () => nav("/files") }, { label: "Open Music", onSelect: () => nav("/music") }]} />
+        <MenuBarMenu label="Go" entries={go} />
+        <MenuBarMenu label="Help" entries={[{ label: "Search…", shortcut: "⌘K", onSelect: openSearch }]} />
       </div>
-      <div className="flex items-center gap-4 text-slate-400"><span>Private cloud</span><span className="status-dot">Online</span></div>
+      <div className="flex items-center gap-3 px-2">
+        <button type="button" onClick={openSearch} aria-label="Search" className="menubar-item"><Search className="h-3.5 w-3.5" /></button>
+        <span className="status-dot" title="Server online" />
+        <MenuBarClock />
+      </div>
     </div>
   );
 }
@@ -223,7 +275,28 @@ function MobileNav() {
   );
 }
 
-const WallpaperContext = createContext<{ wallpaper: string | null; refreshWallpaper: () => Promise<void> }>({ wallpaper: null, refreshWallpaper: async () => {} });
+const WallpaperContext = createContext<{ wallpaper: string | null | undefined; refreshWallpaper: () => Promise<void> }>({ wallpaper: null, refreshWallpaper: async () => {} });
+
+// A downscaled copy of the wallpaper is cached so every screen (and the lock screen) paints the
+// right image immediately instead of flashing the default one while the original downloads.
+const WALLPAPER_CACHE = "awosanmo-wallpaper-cache";
+let wallpaperUrl: string | null | undefined; // survives page changes within the session
+export function cachedWallpaper(): string | null | undefined {
+  if (wallpaperUrl !== undefined) return wallpaperUrl;
+  const stored = localStorage.getItem(WALLPAPER_CACHE);
+  return stored === "none" ? null : stored ?? undefined;
+}
+async function cacheWallpaper(blob: Blob | null) {
+  if (!blob) { localStorage.setItem(WALLPAPER_CACHE, "none"); return; }
+  try {
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(1, 1600 / bitmap.width);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale); canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d")?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    localStorage.setItem(WALLPAPER_CACHE, canvas.toDataURL("image/jpeg", 0.78));
+  } catch { localStorage.removeItem(WALLPAPER_CACHE); }
+}
 
 export function useWallpaper() {
   return useContext(WallpaperContext);
@@ -234,24 +307,24 @@ export function Shell({ children }: { children: ReactNode }) {
   const home = pathname === "/";
   const files = pathname.startsWith("/files") || pathname.startsWith("/music");
   const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Awosanmo";
-  const [wallpaper, setWallpaper] = useState<string | null>(null);
-  const wallpaperRef = useRef<string | null>(null);
+  const [wallpaper, setWallpaper] = useState<string | null | undefined>(cachedWallpaper);
   const refreshWallpaper = useCallback(async () => {
     const response = await authenticatedFetch("/api/account/wallpaper", { cache: "no-store" });
     if (!response.ok) throw new Error("Wallpaper could not be loaded");
-    const next = response.status === 204 ? null : URL.createObjectURL(await response.blob());
-    if (wallpaperRef.current) URL.revokeObjectURL(wallpaperRef.current);
-    wallpaperRef.current = next;
-    setWallpaper(next);
+    const blob = response.status === 204 ? null : await response.blob();
+    const previous = wallpaperUrl;
+    wallpaperUrl = blob ? URL.createObjectURL(blob) : null;
+    if (previous?.startsWith("blob:")) URL.revokeObjectURL(previous);
+    setWallpaper(wallpaperUrl);
+    void cacheWallpaper(blob);
   }, []);
   useEffect(() => {
     localStorage.removeItem("awosanmo_wallpaper");
-    void refreshWallpaper().catch(() => undefined);
-    return () => { if (wallpaperRef.current) URL.revokeObjectURL(wallpaperRef.current); };
+    if (wallpaperUrl === undefined) void refreshWallpaper().catch(() => undefined);
   }, [refreshWallpaper]);
   return (
     <WallpaperContext.Provider value={{ wallpaper, refreshWallpaper }}>
-    <div className="os-desktop min-h-screen overflow-x-hidden" style={wallpaper ? { backgroundImage: `linear-gradient(rgba(7, 16, 29, .04), rgba(7, 16, 29, .04)), url(${wallpaper})` } : undefined}>
+    <div className="os-desktop min-h-screen overflow-x-hidden" style={wallpaper ? { backgroundImage: `linear-gradient(rgba(7, 16, 29, .04), rgba(7, 16, 29, .04)), url(${wallpaper})` } : wallpaper === undefined ? { backgroundImage: "none", backgroundColor: "#5d6b74" } : undefined}>
       <MenuBar />
       <DesktopDock />
       <MobileNav />

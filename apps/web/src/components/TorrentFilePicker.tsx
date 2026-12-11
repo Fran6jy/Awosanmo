@@ -170,7 +170,7 @@ function TorrentFilePicker({ torrentId, onClose }: { torrentId: string | null; o
                     const checked = selected.has(file.id);
                     return (
                       <label key={file.id} className={`flex min-h-14 cursor-pointer items-center gap-3 rounded-xl px-3 py-2.5 transition-colors ${checked ? "bg-accent/10" : "hover:bg-white/5"}`}>
-                        <input type="checkbox" checked={checked} onChange={() => setSelected((current) => { const next = new Set(current); checked ? next.delete(file.id) : next.add(file.id); return next; })} className="h-5 w-5 shrink-0 accent-indigo-500" />
+                        <input type="checkbox" checked={checked} onChange={() => setSelected((current) => { const next = new Set(current); checked ? next.delete(file.id) : next.add(file.id); return next; })} className="h-5 w-5 shrink-0 accent-blue-600" />
                         <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-lg ${checked ? "bg-accent/15 text-accent2" : "bg-white/5 text-slate-400"}`}><Icon className="h-4.5 w-4.5" /></span>
                         <span className="min-w-0 flex-1 truncate text-sm font-medium text-slate-200" title={file.path}>{file.path}</span>
                         <span className="shrink-0 text-xs font-medium text-slate-400">{formatBytes(file.size)}</span>

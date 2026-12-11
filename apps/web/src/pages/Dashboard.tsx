@@ -1,8 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Files, FolderUp, Link2, Pause, Play, Plus, RefreshCw, Server, Trash2, Upload } from "lucide-react";
-import { motion } from "framer-motion";
+import { Download, Files, FolderUp, Pause, Play, Plus, RefreshCw, Server, Trash2, Upload } from "lucide-react";
 import { addByUrl, api, token, uploadFile, uploadTorrentFile } from "../lib/api";
 import { readClipboardMagnet } from "../lib/clipboard";
 import { pushToast } from "../components/Toast";
@@ -32,8 +31,7 @@ export function Dashboard() {
   const authed = !!token();
   const qc = useQueryClient();
   const [magnetUri, setMagnetUri] = useState("");
-  const [remoteUrl, setRemoteUrl] = useState("");
-  const torrents = useQuery({ queryKey: ["torrents"], queryFn: () => api<Torrent[]>("/api/torrents"), refetchInterval: 15000, enabled: authed });
+    const torrents = useQuery({ queryKey: ["torrents"], queryFn: () => api<Torrent[]>("/api/torrents"), refetchInterval: 15000, enabled: authed });
   const storage = useQuery({ queryKey: ["storage"], queryFn: () => api<StorageStats>("/api/storage"), refetchInterval: 8000, enabled: authed });
   const urlDownloads = useQuery({ queryKey: ["url-downloads"], queryFn: () => api<UrlDownload[]>("/api/uploads/url"), refetchInterval: 1000, enabled: authed });
 
@@ -116,7 +114,6 @@ export function Dashboard() {
   const addUrl = useMutation({
     mutationFn: (url: string) => addByUrl(url),
     onSuccess: () => {
-      setRemoteUrl("");
       pushToast({ type: "success", title: "Download started", body: "Awosanmo is saving the file in the background." });
       qc.invalidateQueries({ queryKey: ["url-downloads"] });
       qc.invalidateQueries({ queryKey: ["files"] });
@@ -181,38 +178,24 @@ export function Dashboard() {
           </Link>
         </div>
 
-        <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} className="desktop-intro">
-          <p>Welcome to your private space</p>
-          <h1>Awosanmo</h1>
-          <span>Everything you keep, ready when you are.</span>
-        </motion.div>
-
         <section className="desktop-command" aria-label="Add content">
-        <form onSubmit={(e) => { e.preventDefault(); const uri = magnetUri.trim(); if (uri.startsWith("magnet:")) add.mutate(uri); }} className="dashboard-magnet-form flex flex-col gap-3 md:flex-row">
-          <label className="sr-only" htmlFor="magnet">Magnet link</label>
-          <div className="relative flex-1">
-            <Plus className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input id="magnet" value={magnetUri} onFocus={autoPasteMagnet} onClick={autoPasteMagnet} onChange={(e) => setMagnetUri(e.target.value)} placeholder="Paste a magnet link" className="field pl-11" />
-          </div>
-          <button disabled={add.isPending || !magnetUri.trim().startsWith("magnet:")} className="btn-primary min-h-12 px-6">{add.isPending ? "Adding…" : "Join swarm"}</button>
-          <button type="button" title="Upload any file, or a .torrent to add it to the swarm" onClick={() => fileInput.current?.click()} disabled={uploadPct !== null} className="btn-ghost min-h-12 px-5">
-            <Upload className="h-4 w-4" />{uploadPct === null ? "Upload" : `${uploadPct}%`}
-          </button>
-          <input ref={fileInput} type="file" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
-          <input ref={bindFolderInput} type="file" multiple className="hidden" onChange={(e) => onUpload(e.target.files, true)} />
-        </form>
-        {uploadPct !== null && (
-          <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full bg-stream transition-all" style={{ width: `${uploadPct}%` }} />
-          </div>
-        )}
-        <form onSubmit={(e) => { e.preventDefault(); const url = remoteUrl.trim(); if (url) addUrl.mutate(url); }} className="dashboard-url-form mt-3 flex flex-col gap-3 md:flex-row">
-          <div className="relative flex-1">
-            <Link2 className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
-            <input value={remoteUrl} onChange={(e) => setRemoteUrl(e.target.value)} placeholder="Direct file URL" className="field pl-11" />
-          </div>
-          <button disabled={addUrl.isPending || !remoteUrl.trim()} className="btn-ghost min-h-12 px-5">{addUrl.isPending ? "Adding…" : "Add URL"}</button>
-        </form>
+          <form onSubmit={(e) => { e.preventDefault(); const value = magnetUri.trim(); if (value.startsWith("magnet:")) add.mutate(value); else if (/^https?:\/\//i.test(value)) { addUrl.mutate(value, { onSuccess: () => setMagnetUri("") }); } }} className="spotlight">
+            <label className="sr-only" htmlFor="magnet">Magnet link or file URL</label>
+            <Plus className="spotlight-icon" aria-hidden="true" />
+            <input id="magnet" value={magnetUri} onFocus={autoPasteMagnet} onChange={(e) => setMagnetUri(e.target.value)} placeholder="Add a magnet link or file URL" autoComplete="off" spellCheck={false} />
+            {magnetUri.trim() ? (
+              <button disabled={add.isPending || addUrl.isPending || !(magnetUri.trim().startsWith("magnet:") || /^https?:\/\//i.test(magnetUri.trim()))} className="spotlight-go">
+                {add.isPending || addUrl.isPending ? "Adding…" : magnetUri.trim().startsWith("magnet:") ? "Join swarm" : "Download"} <kbd>↵</kbd>
+              </button>
+            ) : (
+              <button type="button" title="Upload files, or a .torrent to add it to the swarm" onClick={() => fileInput.current?.click()} disabled={uploadPct !== null} className="spotlight-upload">
+                <Upload className="h-4 w-4" />{uploadPct === null ? "Upload" : `${uploadPct}%`}
+              </button>
+            )}
+            <input ref={fileInput} type="file" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
+            <input ref={bindFolderInput} type="file" multiple className="hidden" onChange={(e) => onUpload(e.target.files, true)} />
+          </form>
+          {uploadPct !== null && <div className="spotlight-progress"><div style={{ width: `${uploadPct}%` }} /></div>}
         </section>
 
         <div className="desktop-status" aria-label="Transfer status">
