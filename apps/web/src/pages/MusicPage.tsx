@@ -147,7 +147,7 @@ export function MusicPage() {
   }
   if (!authed) return <Navigate to="/login" replace />;
   return <Shell>
-    <section className="music-window glass mx-auto mb-24 w-full max-w-[1240px] overflow-hidden rounded-2xl border border-white/40 bg-white/85 shadow-2xl backdrop-blur-2xl">
+    <section className="music-window glass mx-auto mb-24 flex w-full max-w-[1240px] flex-col overflow-hidden rounded-2xl border border-white/40 bg-white/85 shadow-2xl backdrop-blur-2xl">
       <div className="finder-titlebar music-titlebar">
         <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
         <strong className="text-sm">Music</strong>
@@ -158,7 +158,7 @@ export function MusicPage() {
           {tabs.map(item => <button key={item.id} type="button" onClick={() => setTab(item.id)} className={`shrink-0 rounded-md px-3 py-2 text-xs font-semibold transition ${tab === item.id ? "is-active" : ""}`}>{item.label}{item.id === "queue" && activeJobs.length ? <span className="ml-1 rounded-full bg-white/20 px-1.5 py-0.5">{activeJobs.length}</span> : null}</button>)}
         </nav>
         <form className="flex min-w-0 flex-1 flex-wrap items-center gap-2 lg:max-w-[650px] lg:justify-end" onSubmit={event => { event.preventDefault(); submitInput(); }}>
-          <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder="Search or paste Spotify / Tidal / Qobuz / Deezer URL" aria-label="Search or paste a music URL" /></label>
+          <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder="Search or paste music link..." aria-label="Search or paste a music URL" /></label>
           <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res Lossless</option><option value="LOSSLESS">CD Lossless</option></select>
           <button type="submit" disabled={!input.trim()} className={primary}>{isUrl(input.trim()) ? <Download className="h-4 w-4" /> : <Search className="h-4 w-4" />}{isUrl(input.trim()) ? "Download FLAC" : "Search"}</button>
         </form>
