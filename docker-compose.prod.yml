@@ -50,10 +50,10 @@ services:
     restart: unless-stopped
     shm_size: 1gb
     environment:
-      MORNYE_REGISTRIES: ${MORNYE_REGISTRIES:-https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json}
+      MORNYE_REGISTRIES: ${MORNYE_REGISTRIES:-https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry-python.json,https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json}
       MORNYE_WEB_TOKEN: ${MORNYE_API_TOKEN}
       MORNYE_DOWNLOAD_DIR: /app/downloads
       MORNYE_PROGRESS_BARS: "0"
     volumes:
       - /var/lib/awosanmo/mornye-data:/home/mornye/.mornye
-      - /var/lib/awosanmo/music-downloads:/app/downloads
+      - /var/lib/awosanmo/music-downloads:/app/Downloads

@@ -5,7 +5,10 @@ import { Shell } from "../components/Shell";
 import { api, authenticatedFetch, token } from "../lib/api";
 
 type Track = { title: string; artists: string[]; album: string; albumArtist: string; durationMs?: number; isrc?: string; sourceUrl?: string; coverArtUrl?: string };
-const DEFAULT_REGISTRY = "https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json";
+const DEFAULT_REGISTRY = "https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry-python.json";
+const LEGACY_REGISTRY = "https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry.json";
+const savedRegistry = localStorage.getItem("music-registry-url");
+const initialRegistry = savedRegistry && savedRegistry !== LEGACY_REGISTRY ? savedRegistry : DEFAULT_REGISTRY;
 type Registry = { extensions: { id: string; display_name: string; category: string; compatible: boolean; reason: string }[] };
 export function MusicPage() {
   const [query, setQuery] = useState("");
@@ -13,10 +16,10 @@ export function MusicPage() {
   const [selected, setSelected] = useState<Track | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const [importMessage, setImportMessage] = useState("");
-  const [registryInput, setRegistryInput] = useState(localStorage.getItem("music-registry-url") || DEFAULT_REGISTRY);
-  const [registryUrl, setRegistryUrl] = useState(localStorage.getItem("music-registry-url") || DEFAULT_REGISTRY);
+  const [registryInput, setRegistryInput] = useState(initialRegistry);
+  const [registryUrl, setRegistryUrl] = useState(initialRegistry);
   const [downloadUrl, setDownloadUrl] = useState("");
-  const [downloadQuality, setDownloadQuality] = useState<"LOSSLESS" | "HI_RES">("LOSSLESS");
+  const [downloadQuality, setDownloadQuality] = useState<"LOSSLESS" | "HI_RES_LOSSLESS">("LOSSLESS");
   const [downloadMessage, setDownloadMessage] = useState("");
   const [registryMessage, setRegistryMessage] = useState("");
   const [installingRegistry, setInstallingRegistry] = useState(false);
@@ -52,9 +55,9 @@ export function MusicPage() {
   }
   if (!token()) return <Navigate to="/login" replace />;
   return <Shell><main className="mx-auto max-w-5xl space-y-6 p-4 pb-28 sm:p-8">
-    <header><h1 className="text-3xl font-bold">Music</h1><p className="mt-1 text-slate-400">Find track metadata and organize FLAC files you already have.</p></header>
+    <header className="rounded-2xl border border-white/25 bg-slate-950/65 p-5 shadow-xl backdrop-blur-md"><h1 className="text-3xl font-bold !text-white drop-shadow-md">Music</h1><p className="mt-1 !text-slate-100 drop-shadow-sm">Find track metadata, download music, and organize your FLAC library.</p></header>
     <section className="panel border-amber-400/40 p-4"><h2 className="font-semibold">{mornye.data?.connected ? "Mornye download engine connected" : "Mornye download engine unavailable"}</h2><p className="mt-1 text-sm">Search uses public catalog metadata. Audio availability and quality depend on the installed Mornye extensions and the source track.</p><p className="mt-1 text-xs text-slate-400">{mornye.data?.providers.filter(p => p.installed).length ?? 0} extensions installed</p></section>
-    <form className="panel flex flex-wrap gap-2 p-4" onSubmit={e => { e.preventDefault(); void queueDownload(downloadUrl.trim()); }}><input aria-label="Music track, album, or playlist URL" className="min-w-0 flex-1 rounded-lg border border-line bg-white/5 px-3 py-2" value={downloadUrl} onChange={e => setDownloadUrl(e.target.value)} placeholder="Paste a Spotify, Deezer, Tidal, or Qobuz link" /><select aria-label="Download quality" className="rounded-lg border border-line bg-slate-900 p-2 text-white" value={downloadQuality} onChange={e => setDownloadQuality(e.target.value as "LOSSLESS" | "HI_RES")}><option value="LOSSLESS">Lossless</option><option value="HI_RES">Hi-Res</option></select><button disabled={!mornye.data?.connected || !downloadUrl.trim()} className="rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">Download</button></form>
+    <form className="panel flex flex-wrap gap-2 p-4" onSubmit={e => { e.preventDefault(); void queueDownload(downloadUrl.trim()); }}><input aria-label="Music track, album, or playlist URL" className="min-w-0 flex-1 rounded-lg border border-line bg-white/5 px-3 py-2" value={downloadUrl} onChange={e => setDownloadUrl(e.target.value)} placeholder="Paste a Spotify, Deezer, Tidal, or Qobuz link" /><select aria-label="Download quality" className="rounded-lg border border-line bg-slate-900 p-2 !text-white" style={{ color: "#ffffff", backgroundColor: "#0f172a" }} value={downloadQuality} onChange={e => setDownloadQuality(e.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="LOSSLESS">Lossless</option><option value="HI_RES_LOSSLESS">Hi-Res FLAC</option></select><button disabled={!mornye.data?.connected || !downloadUrl.trim()} className="rounded-lg bg-accent px-4 py-2 font-semibold text-white disabled:opacity-50">Download</button></form>
     {downloadMessage && <p role="status" className="text-sm">{downloadMessage}</p>}
     <form className="panel flex gap-2 p-4" onSubmit={e => { e.preventDefault(); setSubmitted(query.trim()); setSelected(null); }}>
       <input aria-label="Search track metadata" className="min-w-0 flex-1 rounded-lg border border-line bg-white/5 px-3 py-2" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search track or artist metadata" />
@@ -79,8 +82,8 @@ export function MusicPage() {
     </section>
     <section className="panel space-y-4 p-4"><h2 className="text-lg font-semibold">Extension repository</h2>
       <form className="flex flex-wrap gap-2" onSubmit={e => { e.preventDefault(); localStorage.setItem("music-registry-url", registryInput.trim()); setRegistryUrl(registryInput.trim()); }}><input aria-label="Mornye registry URL" className="min-w-0 flex-1 rounded-lg border border-line bg-white/5 px-3 py-2" value={registryInput} onChange={e => setRegistryInput(e.target.value)} /><button className="rounded-lg bg-accent px-4 py-2 font-semibold text-white">Load registry</button></form>
-      {registry.isLoading && <p>Loading registry…</p>}{registry.isError && <p role="alert">Could not load this registry. Use a raw.githubusercontent.com registry.json URL.</p>}
-      <p className="text-sm text-slate-400">Review a registry, then install its provider packages into the isolated Mornye runtime.</p>
+      {registry.isLoading && <p>Loading registry…</p>}{registry.isError && <p role="alert">Could not load this registry. Use a raw.githubusercontent.com registry JSON URL.</p>}
+      <p className="text-sm text-slate-400">The Python registry provides utilities; the standard registry provides Qobuz, Tidal, Deezer, and Spotify adapters. Both are configured on the server. Load a custom registry here to review and install it.</p>
       <button disabled={!registry.data || !mornye.data?.connected || installingRegistry} className="rounded-lg border border-line px-4 py-2 font-semibold disabled:opacity-50" onClick={() => { setInstallingRegistry(true); setRegistryMessage(""); void api("/api/music/registry/install", { method: "POST", body: JSON.stringify({ url: registryUrl }) }).then(async () => { setRegistryMessage("Registry installed in Mornye."); await mornye.refetch(); }).catch(error => setRegistryMessage(error instanceof Error ? error.message : "Installation failed")).finally(() => setInstallingRegistry(false)); }}>{installingRegistry ? "Installing…" : "Install registry on server"}</button>
       {registryMessage && <p role="status" className="text-sm">{registryMessage}</p>}
       <div className="grid gap-2 sm:grid-cols-2">{registry.data?.extensions.map(extension => { const installed = mornye.data?.providers.some(provider => provider.provider === `ext:${extension.id}` && provider.installed); return <div key={extension.id} className="rounded-lg border border-line p-3"><strong>{extension.display_name}</strong><span className="ml-2 text-xs text-slate-400">{extension.category}</span><p className={`text-xs ${installed ? "text-emerald-600 dark:text-emerald-300" : "text-amber-600 dark:text-amber-300"}`}>{installed ? "Installed in Mornye" : "Not installed in Mornye"}</p></div>; })}</div>

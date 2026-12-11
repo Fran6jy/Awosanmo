@@ -25,6 +25,13 @@ export function migrate() {
       updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     );
     CREATE INDEX IF NOT EXISTS idx_music_imports_user ON music_imports(user_id, created_at DESC);
+    CREATE TABLE IF NOT EXISTS music_synced_files (
+      source_path TEXT PRIMARY KEY,
+      source_size INTEGER NOT NULL,
+      source_mtime REAL NOT NULL,
+      file_id TEXT NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+      synced_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    );
     CREATE TABLE IF NOT EXISTS users (
       id TEXT PRIMARY KEY,
       email TEXT NOT NULL UNIQUE,

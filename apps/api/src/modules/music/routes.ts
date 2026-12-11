@@ -106,9 +106,9 @@ musicRoutes.get("/mornye/status", async (req: any, res) => {
 });
 musicRoutes.post("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
-  const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES"]).default("LOSSLESS") }).safeParse(req.body);
+  const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES_LOSSLESS"]).default("LOSSLESS") }).safeParse(req.body);
   if (!parsed.success || !allowedMusicUrl(parsed.data.url)) return res.status(400).json({ error: "Use a supported music track, album, or playlist HTTPS URL" });
-  try { res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", parsed.data)); }
+  try { res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { ...parsed.data, services: ["ext:qobuz-web", "ext:tidal-web", "ext:deezer"] })); }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
 musicRoutes.get("/mornye/downloads", async (req: any, res) => {

@@ -39,6 +39,7 @@ import { issueWebdavPassword, revokeWebdav, webdavStatus } from "./modules/webda
 import { reconcileDownloadStorage } from "./modules/storage/reconcileStorage.js";
 import { wallpaperRoutes } from "./modules/account/wallpaperRoutes.js";
 import { musicRoutes, startMusicImports } from "./modules/music/routes.js";
+import { startMusicFileSync } from "./modules/music/sync.js";
 
 // swagger-ui-express is CommonJS; load via createRequire for reliable interop.
 const swaggerUi = createRequire(import.meta.url)("swagger-ui-express") as {
@@ -50,6 +51,7 @@ fs.mkdirSync(config.dataDir, { recursive: true });
 migrate();
 startMusicImports();
 ensureAdminUser();
+startMusicFileSync();
 reconcileDownloadStorage();
 
 const app = express();
