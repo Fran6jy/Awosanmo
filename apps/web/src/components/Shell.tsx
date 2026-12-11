@@ -305,7 +305,7 @@ export function useWallpaper() {
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const home = pathname === "/";
-  const files = pathname.startsWith("/files") || pathname.startsWith("/music");
+  const files = pathname.startsWith("/files") || pathname.startsWith("/music") || pathname.startsWith("/system");
   const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Awosanmo";
   const [wallpaper, setWallpaper] = useState<string | null | undefined>(cachedWallpaper);
   const refreshWallpaper = useCallback(async () => {

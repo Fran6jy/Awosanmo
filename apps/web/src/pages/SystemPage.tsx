@@ -1,7 +1,8 @@
 import { Navigate } from "react-router-dom";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, Copy, Cpu, HardDrive, Image, KeyRound, MemoryStick, Radio, RotateCcw, Server, Smartphone, Upload } from "lucide-react";
+import { Check, Copy, HardDrive, Image, KeyRound, Radio, RotateCcw, Server, Smartphone, Upload } from "lucide-react";
+import { ThemeToggle } from "../components/ThemeToggle";
 import { Shell, useWallpaper } from "../components/Shell";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { api, authenticatedFetch, token } from "../lib/api";
@@ -39,77 +40,98 @@ export function SystemPage() {
     onError: (error: Error) => setPasswordMessage(error.message.slice(0, 160))
   });
   const data = status.data;
+  const [section, setSection] = useState<Section>("appearance");
 
   if (!authed) return <Navigate to="/login" replace />;
 
+  const sections: { id: Section; label: string; icon: typeof Radio; tint: string }[] = [
+    { id: "appearance", label: "Appearance", icon: Image, tint: "#0a84ff" },
+    { id: "security", label: "Password & Security", icon: KeyRound, tint: "#8e8e93" },
+    { id: "connections", label: "Connections", icon: Smartphone, tint: "#34c759" },
+    { id: "storage", label: "Storage", icon: HardDrive, tint: "#ff9f0a" },
+    { id: "about", label: "About this Server", icon: Server, tint: "#5e5ce6" },
+  ];
+  const current = sections.find((item) => item.id === section)!;
+
   return (
     <Shell>
-      {!data ? (
-        <div className="rounded-2xl p-8 text-slate-300 glass">Loading system status...</div>
-      ) : (
-        <div className="space-y-4">
-          <AppearanceSettings />
-          <TwoFactorSettings />
-          <WebdavSettings />
-          <section className="rounded-2xl p-5 glass">
-            <div className="flex items-center justify-between gap-3">
-              <div>
-                <p className="font-mono text-xs font-bold uppercase text-accent2">Security</p>
-                <h2 className="mt-1 text-xl font-bold text-white">Change password</h2>
-              </div>
-              <KeyRound className="h-5 w-5 text-slate-400" />
-            </div>
-            <form onSubmit={(e) => { e.preventDefault(); changePassword.mutate(); }} className="mt-4 grid gap-3 md:grid-cols-[1fr_1fr_auto]">
-              <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Current password" className="field" autoComplete="current-password" />
-              <input type="password" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} placeholder="New password" className="field" autoComplete="new-password" />
-              <button disabled={changePassword.isPending || currentPassword.length < 1 || nextPassword.length < 8} className="btn-primary min-h-12 px-5">{changePassword.isPending ? "Saving..." : "Save"}</button>
-            </form>
-            {passwordMessage ? <p className="mt-3 text-sm text-slate-400">{passwordMessage}</p> : null}
-          </section>
-          <a href="/api/docs" target="_blank" rel="noreferrer" className="flex items-center justify-between rounded-2xl p-5 glass transition hover:bg-white/5">
-            <div>
-              <p className="font-mono text-xs font-bold uppercase text-accent2">Developers</p>
-              <h2 className="mt-1 text-xl font-bold text-white">API documentation</h2>
-              <p className="mt-1 text-sm text-slate-400">Interactive Swagger UI for every endpoint (opens in a new tab).</p>
-            </div>
-            <Server className="h-6 w-6 text-slate-400" />
-          </a>
-          <section className="rounded-2xl p-5 glass">
-            <p className="font-mono text-xs font-bold uppercase text-accent2">System</p>
-            <h1 className="mt-1 text-3xl font-extrabold tracking-tight text-white">Server Control Panel</h1>
-            <p className="mt-2 break-all text-sm text-slate-400">{data.app.env} · {data.app.node} · {data.app.dataDir}</p>
-          </section>
-
-          <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <Metric icon={Server} label="Uptime" value={formatEta(Math.round(data.app.uptime))} />
-            <Metric icon={Cpu} label="CPU Load" value={data.host.loadavg[0].toFixed(2)} detail={`${data.host.cpus} CPU · ${data.host.arch}`} />
-            <Metric icon={MemoryStick} label="Process RSS" value={formatBytes(data.process.rss)} detail={`${formatBytes(data.process.heapUsed)} heap`} />
-            <Metric icon={HardDrive} label="Disk Used" value={formatBytes(data.storage.used)} detail={`${formatBytes(data.storage.available)} free`} />
-          </section>
-
-          <section className="grid gap-4 xl:grid-cols-3">
-            <Panel title="Torrents" rows={data.torrents.map((row) => [row.status ?? "unknown", String(row.count)])} />
-            <Panel title="Files" rows={data.files.map((row) => [row.media_kind ?? "file", `${row.count} · ${formatBytes(row.size ?? 0)}`])} />
-            <Panel title="Media Probes" rows={data.probes.map((row) => [row.probe_status ?? "unknown", String(row.count)])} />
-          </section>
-
-          <section className="rounded-2xl p-5 glass">
-            <h2 className="text-lg font-bold text-white">Runtime</h2>
-            <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2 xl:grid-cols-3">
-              <Runtime label="Platform" value={`${data.host.platform} ${data.host.arch}`} />
-              <Runtime label="Torrent Port" value={String(data.app.torrentPort)} />
-              <Runtime label="Total RAM" value={formatBytes(data.host.totalMemory)} />
-              <Runtime label="Free RAM" value={formatBytes(data.host.freeMemory)} />
-              <Runtime label="Disk Total" value={formatBytes(data.storage.total)} />
-              <Runtime label="Environment" value={data.app.env} />
-              <Runtime label="Sign-up" value={data.security.allowRegistration ? "Enabled" : "Disabled"} />
-              <Runtime label="Quota" value={data.quota.unlimited ? "Unlimited" : `${formatBytes(data.quota.used)} / ${formatBytes(data.quota.quota)}`} />
-            </div>
-          </section>
+      <section className="settings-window glass">
+        <div className="finder-titlebar settings-titlebar">
+          <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
+          <strong className="text-sm">{current.label}</strong>
+          <span />
         </div>
-      )}
+        <div className="settings-layout">
+          <nav className="settings-sidebar" aria-label="Settings sections">
+            {sections.map(({ id, label, icon: Icon, tint }) => (
+              <button key={id} type="button" onClick={() => setSection(id)} aria-current={section === id ? "page" : undefined} className={section === id ? "is-active" : ""}>
+                <span className="settings-glyph" style={{ background: tint }}><Icon className="h-3.5 w-3.5" /></span>{label}
+              </button>
+            ))}
+          </nav>
+          <div className="settings-pane">
+            {section === "appearance" && <>
+              <AppearanceSettings />
+              <Group title="Theme"><Row label="Appearance" value={<ThemeToggle />} /></Group>
+            </>}
+            {section === "security" && <>
+              <Group title="Change password">
+                <form onSubmit={(e) => { e.preventDefault(); changePassword.mutate(); }} className="settings-form">
+                  <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Current password" className="field" autoComplete="current-password" />
+                  <input type="password" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} placeholder="New password (8+ characters)" className="field" autoComplete="new-password" />
+                  <button disabled={changePassword.isPending || currentPassword.length < 1 || nextPassword.length < 8} className="btn-primary min-h-10 px-5">{changePassword.isPending ? "Saving…" : "Change"}</button>
+                </form>
+                {passwordMessage ? <p className="settings-note">{passwordMessage}</p> : null}
+              </Group>
+              <div className="settings-embedded"><TwoFactorSettings /></div>
+            </>}
+            {section === "connections" && <>
+              <div className="settings-embedded"><WebdavSettings /></div>
+              <Group title="Developers"><a href="/api/docs" target="_blank" rel="noreferrer" className="settings-row settings-link"><span>API documentation</span><span className="settings-value">Opens Swagger ↗</span></a></Group>
+            </>}
+            {!data && (section === "storage" || section === "about") && <p className="settings-note">Loading server status…</p>}
+            {data && section === "storage" && <>
+              <div className="settings-usage">
+                <div className="flex items-baseline justify-between"><strong>{formatBytes(data.storage.used)} used</strong><span className="settings-value">{formatBytes(data.storage.available)} free of {formatBytes(data.storage.total)}</span></div>
+                <div className="settings-bar">{data.files.filter((row) => (row.size ?? 0) > 0).map((row) => <span key={row.media_kind} title={`${row.media_kind}: ${formatBytes(row.size ?? 0)}`} style={{ width: `${Math.max(0.5, ((row.size ?? 0) / Math.max(1, data.storage.total)) * 100)}%`, background: KIND_COLOURS[row.media_kind ?? ""] ?? "#8e8e93" }} />)}</div>
+                <div className="settings-legend">{data.files.map((row) => <span key={row.media_kind}><i style={{ background: KIND_COLOURS[row.media_kind ?? ""] ?? "#8e8e93" }} />{label(row.media_kind ?? "file")}</span>)}</div>
+              </div>
+              <Group title="Library">{data.files.map((row) => <Row key={row.media_kind} label={label(row.media_kind ?? "file")} value={`${row.count} · ${formatBytes(row.size ?? 0)}`} />)}</Group>
+              <Group title="Account"><Row label="Quota" value={data.quota.unlimited ? "Unlimited" : `${formatBytes(data.quota.used)} of ${formatBytes(data.quota.quota)}`} /></Group>
+            </>}
+            {data && section === "about" && <>
+              <div className="settings-hero"><span className="settings-hero-icon"><Server className="h-7 w-7" /></span><div><strong>Awosanmo Server</strong><p className="settings-value">{data.host.platform} {data.host.arch} · Node {data.app.node} · {data.app.env}</p></div></div>
+              <Group title="Health">
+                <Row label="Uptime" value={formatEta(Math.round(data.app.uptime))} />
+                <Row label="CPU load" value={`${data.host.loadavg[0].toFixed(2)} · ${data.host.cpus} CPU`} />
+                <Row label="Memory" value={`${formatBytes(data.host.totalMemory - data.host.freeMemory)} used of ${formatBytes(data.host.totalMemory)}`} />
+                <Row label="App memory" value={`${formatBytes(data.process.rss)} (${formatBytes(data.process.heapUsed)} heap)`} />
+              </Group>
+              <Group title="Activity">
+                {data.torrents.map((row) => <Row key={`t-${row.status}`} label={`Torrents · ${label(row.status ?? "unknown")}`} value={String(row.count)} />)}
+                {data.probes.map((row) => <Row key={`p-${row.probe_status}`} label={`Media checks · ${label(row.probe_status ?? "unknown")}`} value={String(row.count)} />)}
+              </Group>
+              <Group title="Configuration">
+                <Row label="Data folder" value={data.app.dataDir} />
+                <Row label="Torrent port" value={String(data.app.torrentPort)} />
+                <Row label="New accounts" value={data.security.allowRegistration ? "Allowed" : "Disabled"} />
+              </Group>
+            </>}
+          </div>
+        </div>
+      </section>
     </Shell>
   );
+}
+
+type Section = "appearance" | "security" | "connections" | "storage" | "about";
+const KIND_COLOURS: Record<string, string> = { video: "#ff375f", audio: "#ff9f0a", image: "#30d158", application: "#0a84ff", text: "#bf5af2", file: "#8e8e93" };
+const label = (value: string) => value.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+function Group({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="settings-group"><h2>{title}</h2><div className="settings-card">{children}</div></section>;
+}
+function Row({ label: name, value }: { label: string; value: ReactNode }) {
+  return <div className="settings-row"><span>{name}</span><span className="settings-value">{value}</span></div>;
 }
 
 type WebdavStatus = { enabled: boolean; username: string; createdAt: string | null; lastUsedAt: string | null; password?: string };
@@ -137,8 +159,7 @@ function WebdavSettings() {
     <section className="rounded-2xl p-5 glass">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <p className="font-mono text-xs font-bold uppercase text-accent2">Connections</p>
-          <h2 className="mt-1 text-xl font-bold text-white">Documents by Readdle</h2>
+          <h2 className="text-base font-bold text-white">Documents by Readdle (WebDAV)</h2>
           <p className="mt-1 max-w-2xl text-sm text-slate-400">Connect through WebDAV to browse and manage the same Awosanmo library from Documents. It uses a separate password you can revoke at any time.</p>
         </div>
         <Smartphone className="h-5 w-5 shrink-0 text-slate-400" />
@@ -203,8 +224,7 @@ function AppearanceSettings() {
     <section className="appearance-settings glass">
       <div className="appearance-preview" style={wallpaper ? { backgroundImage: `url(${wallpaper})` } : undefined}><Image className="h-6 w-6" /></div>
       <div className="min-w-0 flex-1">
-        <p className="text-xs font-semibold text-accent2">Appearance</p>
-        <h2 className="mt-1 text-xl font-bold text-white">Desktop picture</h2>
+        <h2 className="text-base font-bold text-white">Desktop picture</h2>
         <p className="mt-1 text-sm text-slate-400">Synced to your account on every device. JPG, PNG, or WebP up to 20 MB.</p>
       </div>
       <div className="flex flex-wrap gap-2">
@@ -213,34 +233,4 @@ function AppearanceSettings() {
       </div>
     </section>
   );
-}
-
-function Metric({ icon: Icon, label, value, detail }: { icon: typeof Radio; label: string; value: string; detail?: string }) {
-  return (
-    <div className="rounded-2xl p-5 glass">
-      <div className="flex items-center justify-between text-sm font-semibold text-slate-400"><span>{label}</span><Icon className="h-5 w-5 text-stream" /></div>
-      <p className="mt-4 text-2xl font-extrabold tracking-tight text-white">{value}</p>
-      {detail ? <p className="mt-1 text-sm text-slate-400">{detail}</p> : null}
-    </div>
-  );
-}
-
-function Panel({ title, rows }: { title: string; rows: [string, string][] }) {
-  return (
-    <div className="rounded-2xl p-5 glass">
-      <h2 className="text-xl font-bold">{title}</h2>
-      <div className="mt-4 space-y-2">
-        {rows.length ? rows.map(([label, value]) => (
-          <div key={label} className="flex min-h-11 items-center justify-between rounded-xl border border-line bg-white/5 px-3 text-sm">
-            <span className="capitalize text-slate-300">{label}</span>
-            <span className="font-semibold text-white">{value}</span>
-          </div>
-        )) : <p className="text-sm text-slate-400">No data yet.</p>}
-      </div>
-    </div>
-  );
-}
-
-function Runtime({ label, value }: { label: string; value: string }) {
-  return <div className="flex justify-between rounded-xl border border-line bg-white/5 px-3 py-2"><span className="text-slate-400">{label}</span><span className="font-medium text-white">{value}</span></div>;
 }
