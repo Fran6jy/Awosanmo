@@ -499,13 +499,13 @@ a {
 :root:not([data-theme="dark"]) .btn-danger:hover { background: #be123c; }
 
 body {
-  background-image: url("/awosanmo-wallpaper.png");
+  background-image: url("/awosanmo-wallpaper.webp");
   background-position: center;
   background-size: cover;
 }
 
 :root[data-theme="dark"] body {
-  background-image: linear-gradient(rgba(3, 8, 18, .5), rgba(3, 8, 18, .62)), url("/awosanmo-wallpaper.png");
+  background-image: linear-gradient(rgba(3, 8, 18, .5), rgba(3, 8, 18, .62)), url("/awosanmo-wallpaper.webp");
 }
 
 .awosanmo-mark {
@@ -773,7 +773,7 @@ body {
 .file-actions a, .file-actions button { color: #33465c !important; background: rgba(255,255,255,.28); }
 .file-actions a:hover, .file-actions button:hover { color: #075fa8 !important; background: rgba(255,255,255,.8); }
 .appearance-settings { display: flex; align-items: center; gap: 18px; padding: 18px; border-radius: 14px; }
-.appearance-preview { display: grid; width: 112px; height: 72px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; color: rgba(255,255,255,.85); background: url('/awosanmo-wallpaper.png') center/cover; box-shadow: 0 8px 22px -12px rgba(0,0,0,.7); }
+.appearance-preview { display: grid; width: 112px; height: 72px; flex: 0 0 auto; place-items: center; border: 1px solid rgba(255,255,255,.55); border-radius: 8px; color: rgba(255,255,255,.85); background: url('/awosanmo-wallpaper.webp') center/cover; box-shadow: 0 8px 22px -12px rgba(0,0,0,.7); }
 
 @media (max-width: 767px) {
   .finder-toolbar { grid-template-columns: auto 1fr; }
@@ -1017,7 +1017,7 @@ body {
 }
 
 /* Lock screen: sign-in as the desktop itself, not a card on top of it. */
-.lock-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(8vh, 48px) 20px max(10vh, 56px); overflow-y: auto; color: #fff; background: linear-gradient(rgba(6,12,24,.08), rgba(6,12,24,.42)), url("/awosanmo-wallpaper.png") center/cover no-repeat; }
+.lock-screen { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: space-between; padding: max(8vh, 48px) 20px max(10vh, 56px); overflow-y: auto; color: #fff; background: linear-gradient(rgba(6,12,24,.08), rgba(6,12,24,.42)), url("/awosanmo-wallpaper.webp") center/cover no-repeat; }
 .lock-screen::before { content: ""; position: fixed; inset: 0; z-index: -1; }
 .lock-clock { display: flex; flex-direction: column; align-items: center; text-shadow: 0 2px 24px rgba(0,0,0,.25); }
 .lock-clock span { font-size: clamp(15px, 1.6vw, 20px); font-weight: 600; opacity: .9; }
@@ -1166,3 +1166,8 @@ body {
 .folder-downloads { --folder: #5fd3b4; --folder-dark: #24a98a; }
 .folder-movies { --folder: #a98bf5; --folder-dark: #7e5fe0; }
 .folder-documents { --folder: #9fb2c8; --folder-dark: #7489a2; }
+
+/* Menus stay legible over busy photo wallpapers. */
+.menubar-menu { background: rgba(248,249,251,.94); }
+:root[data-theme="dark"] .menubar-menu { background: rgba(34,38,46,.94); }
+.storage-summary > span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

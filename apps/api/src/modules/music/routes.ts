@@ -1,8 +1,5 @@
 import { Router } from "express";
 import { z } from "zod";
-import { mockProvider } from "./mockProvider.js";
-import { resolveAudio } from "./waterfall.js";
-import { WATERFALL } from "./types.js";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -92,7 +89,6 @@ musicRoutes.post("/imports/:id/resume", (req: any, res) => {
   if (result.changes) void drainImports();
   res.status(result.changes ? 200 : 409).json({ status: result.changes ? "queued" : "unchanged" });
 });
-musicRoutes.get("/providers", (_req, res) => res.json([{ id: "mock", name: "Demo catalog", enabled: true, installed: true }]));
 musicRoutes.get("/registry", async (req, res) => {
   try { res.json(await readRegistry(typeof req.query.url === "string" ? req.query.url : DEFAULT_REGISTRY)); }
   catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "Invalid registry" }); }
@@ -283,15 +279,4 @@ musicRoutes.get("/search", async (req, res) => {
   const query = z.string().trim().min(1).max(300).safeParse(req.query.q);
   if (!query.success) return res.status(400).json({ error: "Invalid query" });
   res.json(await searchCatalog(query.data));
-});
-musicRoutes.post("/resolve", async (req, res) => {
-  const schema = z.object({
-    track: z.object({ title: z.string(), artists: z.array(z.string()).min(1), album: z.string(), albumArtist: z.string(), durationMs: z.number().optional(), isrc: z.string().optional() }).passthrough(),
-    settings: z.object({ providerPriority: z.array(z.string()), ceiling: z.enum(WATERFALL as [typeof WATERFALL[number], ...typeof WATERFALL[number][]]), allowLossy: z.boolean() })
-  });
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) return res.status(400).json({ error: "Invalid resolution request" });
-  const result = await resolveAudio(parsed.data.track, [mockProvider], parsed.data.settings);
-  // Do not return provider URLs to the browser. Acquisition must happen on the server.
-  res.json(result ? { providerId: result.providerId, tier: result.tier, track: result.track, quality: result.verifiedQuality, mock: true } : null);
 });

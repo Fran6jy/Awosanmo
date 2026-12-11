@@ -129,7 +129,7 @@ function StorageQuota() {
     <div className="storage-quota order-last w-full min-w-0 rounded-xl border border-line bg-white/5 px-3 py-2 sm:order-none sm:w-52 md:w-64">
       <div className="storage-summary flex items-center justify-between gap-3 text-xs text-slate-300">
         <span className="inline-flex items-center gap-2 font-medium"><HardDrive className="h-4 w-4 text-accent2" /> Storage</span>
-        <span className="shrink-0 font-mono text-slate-400">{formatBytes(used)} / {quota?.unlimited ? "unlimited" : formatBytes(total)}</span>
+        <span className="shrink-0 font-mono text-slate-400">{quota?.unlimited ? `${formatBytes(used)} used` : `${formatBytes(used)} / ${formatBytes(total)}`}</span>
       </div>
       <div className="storage-meter mt-2 h-2 overflow-hidden rounded-full bg-slate-400/25">
         <div className="h-full rounded-full bg-[#2563eb] transition-all" style={{ width: `${pct}%` }} />
@@ -236,7 +236,7 @@ function MenuBar() {
           { label: "System Settings…", onSelect: () => nav("/system") },
           { label: "Toggle Appearance", onSelect: toggleTheme },
           "divider",
-          { label: "Lock Screen", shortcut: "⌃⌘Q", onSelect: () => logout() },
+          { label: "Lock Screen", shortcut: "⌃⌘Q", onSelect: () => { localStorage.setItem("awosanmo-locked", "1"); sessionStorage.setItem("awosanmo-lock-return", pathname); nav("/lock"); } },
           { label: "Log Out…", shortcut: "⇧⌘Q", onSelect: () => logout() },
         ]} />
         <MenuBarMenu label={page} bold entries={[{ label: `About ${page}`, onSelect: () => nav("/system") }, "divider", { label: "Close Window", shortcut: "⌘W", onSelect: () => nav("/") }]} />
