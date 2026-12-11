@@ -9,6 +9,8 @@ import { verifyFlac } from "./flac.js";
 
 const sourceRoot = path.resolve(config.dataDir, "music-downloads");
 let scanning = false;
+// Remember files that failed verification so a bad file is not fully decoded again every scan.
+const rejected = new Map<string, number>();
 
 function safeName(name: string) {
   return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").replace(/[. ]+$/g, "").slice(0, 180) || "music.flac";
@@ -27,8 +29,9 @@ async function scanFolder(folder: string, userId: string, depth = 0): Promise<vo
     if (!stat.size || Date.now() - stat.mtimeMs < 10_000) continue;
     const prior = db.prepare("SELECT file_id FROM music_synced_files WHERE source_path = ?").get(source) as { file_id: string } | undefined;
     if (prior) continue;
-    try { await verifyFlac(actual); }
-    catch (error) { logger.warn({ error, source }, "Skipping unverified Mornye FLAC"); continue; }
+    if (rejected.get(source) === stat.mtimeMs) continue;
+    try { await verifyFlac(actual, undefined, { allowMissingMd5: true }); }
+    catch (error) { rejected.set(source, stat.mtimeMs); logger.warn({ error: error instanceof Error ? error.message : String(error), source }, "Skipping unverified Mornye FLAC"); continue; }
     const uploadDir = uploadsDirFor(userId);
     await fs.mkdir(uploadDir, { recursive: true });
     const basename = safeName(entry.name);

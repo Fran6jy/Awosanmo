@@ -120,14 +120,68 @@ musicRoutes.post("/mornye/downloads", async (req: any, res) => {
   try { res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { ...parsed.data, services: ["ext:qobuz-web", "ext:tidal-web", "ext:deezer"] })); }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
+type MornyeItem = { source?: string; status?: string; provider?: string | null; error?: string | null; result?: string | null };
+type MornyeJob = { id: string; status: string; error?: string | null; created_at?: number; started_at?: number | null; finished_at?: number | null; payload?: { url?: string; items?: number; completed_items?: number; items_detail?: MornyeItem[] } };
+const DONE_RETENTION_SECONDS = 24 * 3600;
+const trackInfoCache = new Map<string, { title: string; artist: string; cover?: string } | null>();
+async function trackInfo(url: string) {
+  if (trackInfoCache.has(url)) return trackInfoCache.get(url) ?? null;
+  const deezer = /^https:\/\/(?:www\.)?deezer\.com\/(?:[a-z]{2}\/)?(track|album)\/(\d+)/i.exec(url);
+  let info: { title: string; artist: string; cover?: string } | null = null;
+  if (deezer) {
+    try {
+      const response = await fetch(`https://api.deezer.com/${deezer[1].toLowerCase()}/${deezer[2]}`, { signal: AbortSignal.timeout(5000) });
+      const data = await response.json() as { title?: string; artist?: { name?: string }; album?: { cover_medium?: string }; cover_medium?: string; error?: unknown };
+      if (data.title && !data.error) info = { title: data.title, artist: data.artist?.name ?? "", cover: data.album?.cover_medium ?? data.cover_medium };
+    } catch { return null; } // Network hiccup: do not cache, try again next poll.
+  }
+  trackInfoCache.set(url, info);
+  return info;
+}
+function syncedFileFor(result?: string | null) {
+  if (!result) return null;
+  const relative = result.replace(/^\/app\/(?:D|d)ownloads\//, "");
+  if (relative === result) return null;
+  const row = db.prepare("SELECT file_id FROM music_synced_files WHERE source_path = ?").get(path.join(path.resolve(config.dataDir, "music-downloads"), ...relative.split("/"))) as { file_id: string } | undefined;
+  return row?.file_id ?? null;
+}
+function friendlyError(job: MornyeJob) {
+  const raw = job.error ?? job.payload?.items_detail?.find(item => item.error)?.error ?? "";
+  if (/503|unavailable/i.test(raw)) return "The provider is temporarily unavailable.";
+  if (/not found|no (?:hi-?res )?source|no match/i.test(raw)) return "No provider had this track at the requested quality.";
+  if (/utilities/i.test(raw)) return "A required Mornye extension was missing when this ran.";
+  return raw ? raw.slice(0, 160) : null;
+}
 musicRoutes.get("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
   try {
-    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string; started_at?: number | null; payload?: { items_detail?: unknown[] } }[] };
-    const stale = (data.jobs ?? []).filter(job => job.status === "running" && job.started_at && job.payload?.items_detail?.length === 1 && Date.now() / 1000 - job.started_at > STALLED_TRACK_SECONDS);
+    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: MornyeJob[] };
+    const all = data.jobs ?? [];
+    const now = Date.now() / 1000;
+    const stale = all.filter(job => job.status === "running" && job.started_at && job.payload?.items_detail?.length === 1 && now - job.started_at > STALLED_TRACK_SECONDS);
     await Promise.allSettled(stale.map(job => mornyeRequest(`/api/v1/downloads/${encodeURIComponent(job.id)}/cancel`, "POST")));
     const hidden = new Set((db.prepare("SELECT job_id FROM music_hidden_downloads WHERE user_id = ?").all(req.user.id) as { job_id: string }[]).map(row => row.job_id));
-    res.json({ ...data, jobs: (data.jobs ?? []).filter(job => !hidden.has(job.id)).map(job => ({ ...job, timed_out: stale.some(item => item.id === job.id) })) });
+    // A failed or stopped job is superseded once the same link was queued again later.
+    const superseded = (job: MornyeJob) => ["failed", "cancelled"].includes(job.status) && all.some(other => other.id !== job.id && other.payload?.url === job.payload?.url && (other.created_at ?? 0) > (job.created_at ?? 0));
+    const visible = all.filter(job => !hidden.has(job.id) && !superseded(job));
+    const jobs = await Promise.all(visible.map(async job => {
+      const items = job.payload?.items_detail ?? [];
+      const fileIds = items.map(item => syncedFileFor(item.result)).filter((id): id is string => Boolean(id));
+      const info = job.payload?.url ? await trackInfo(job.payload.url) : null;
+      const fallbackTitle = items[0]?.result ? path.basename(items[0].result, path.extname(items[0].result)) : null;
+      return {
+        id: job.id, status: stale.some(item => item.id === job.id) ? "stopping" : job.status,
+        url: job.payload?.url ?? items[0]?.source ?? null,
+        title: info?.title ?? fallbackTitle, artist: info?.artist ?? null, cover: info?.cover ?? null,
+        provider: items.find(item => item.provider)?.provider ?? null,
+        items: job.payload?.items ?? items.length ?? 1, completed: job.payload?.completed_items ?? 0,
+        createdAt: job.created_at ?? null, startedAt: job.started_at ?? null, finishedAt: job.finished_at ?? null,
+        error: job.status === "failed" ? friendlyError(job) : null,
+        fileIds, inLibrary: job.status === "done" && fileIds.length > 0,
+      };
+    }));
+    // Completed downloads already in the Library leave the queue on their own after a day.
+    res.json({ jobs: jobs.filter(job => !(job.inLibrary && job.finishedAt && now - job.finishedAt > DONE_RETENTION_SECONDS)).sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)) });
   }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
@@ -142,7 +196,8 @@ musicRoutes.delete("/mornye/downloads/finished", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
   try {
     const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string }[] };
-    const finished = (data.jobs ?? []).filter(job => ["done", "failed", "cancelled"].includes(job.status));
+    const ids = Array.isArray(req.body?.ids) ? new Set((req.body.ids as unknown[]).filter((id): id is string => typeof id === "string")) : null;
+    const finished = (data.jobs ?? []).filter(job => ["done", "failed", "cancelled"].includes(job.status) && (!ids || ids.has(job.id)));
     const insert = db.prepare("INSERT OR IGNORE INTO music_hidden_downloads (user_id, job_id) VALUES (?, ?)");
     const save = db.transaction(() => {
       for (const job of finished) insert.run(req.user.id, job.id);

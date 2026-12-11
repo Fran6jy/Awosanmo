@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router-dom";
-import { Download, ExternalLink, FolderOpen, MoreHorizontal, Music2, Pause, Play, Search, Trash2, Upload, Volume2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Clock3, Download, ExternalLink, FolderOpen, Loader2, MoreHorizontal, Music2, Pause, Play, RotateCcw, Search, Square, Trash2, Upload, Volume2, X } from "lucide-react";
 import { Shell } from "../components/Shell";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
@@ -9,7 +9,7 @@ import { API_URL, api, authenticatedFetch, token } from "../lib/api";
 
 type Track = { title: string; artists: string[]; album: string; albumArtist: string; durationMs?: number; isrc?: string; sourceUrl?: string; coverArtUrl?: string };
 type LibraryTrack = { id: string; folderId: string; name: string; title: string; artist: string; album: string; size: number; duration?: number | null; bitDepth: number | null; sampleRate: number | null };
-type Job = { id: string; status: string; error?: string | null; timed_out?: boolean; payload?: { url?: string; quality?: string; items?: number; completed_items?: number; items_detail?: { source?: string; provider?: string }[] } };
+type Job = { id: string; status: "queued" | "running" | "paused" | "stopping" | "done" | "failed" | "cancelled"; url: string | null; title: string | null; artist: string | null; cover: string | null; provider: string | null; items: number; completed: number; createdAt: number | null; startedAt: number | null; finishedAt: number | null; error: string | null; fileIds: string[]; inLibrary: boolean };
 type Tab = "discover" | "library" | "queue" | "settings";
 type Registry = { extensions: { id: string; display_name: string; category: string }[] };
 const DEFAULT_REGISTRY = "https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry-python.json";
@@ -19,6 +19,10 @@ const tabs: { id: Tab; label: string }[] = [{ id: "discover", label: "Discover &
 const primary = "music-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45";
 const secondary = "music-secondary inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45";
 const isUrl = (value: string) => /^https:\/\/(?:open\.spotify\.com|(?:www\.)?(?:deezer\.com|tidal\.com|qobuz\.com))\//i.test(value);
+const ago = (epoch?: number | null) => { if (!epoch) return ""; const s = Math.max(0, Date.now() / 1000 - epoch); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
+const elapsed = (from?: number | null) => from ? time(Date.now() / 1000 - from) : "";
+const providerName = (id?: string | null) => id ? id.replace(/^ext:/, "").replace(/-web$/, "").replace(/^\w/, c => c.toUpperCase()) : "";
+const jobTitle = (job: Job) => job.title ?? job.url?.replace(/^https:\/\/(www\.)?/, "") ?? "Music download";
 const time = (seconds?: number | null) => seconds && Number.isFinite(seconds) ? `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}` : "—";
 
 function Cover({ id, src }: { id?: string; src?: string }) {
@@ -41,6 +45,30 @@ function QualityBadge({ track, compact = false }: { track: LibraryTrack; compact
   return <span className={`music-quality inline-block max-w-full truncate rounded-md px-1.5 py-0.5 font-semibold ${compact ? "text-[9px]" : "text-[10px]"}`}>{label}</span>;
 }
 function TableHeader() { return <div className="music-grid music-table-head border-y px-5 py-3 text-[10px] font-bold uppercase"><span>Track</span><span>Album</span><span>Quality</span><span>Duration</span><span className="text-right">Actions</span></div>; }
+function QueueSection({ label, children }: { label: string; children: ReactNode }) {
+  return <section><h2 className="music-table-head border-y px-5 py-2 text-[10px] font-bold uppercase tracking-wide">{label}</h2><ul>{children}</ul></section>;
+}
+function QueueStatus({ job, position }: { job: Job; position?: number }) {
+  const via = job.provider ? ` via ${providerName(job.provider)}` : "";
+  switch (job.status) {
+    case "running": return <span className="music-pending music-chip"><Loader2 className="h-3 w-3 animate-spin" />Finding the best source · {elapsed(job.startedAt)}</span>;
+    case "queued": return <span className="music-chip music-neutral"><Clock3 className="h-3 w-3" />{position ? `Waiting · ${position} ahead` : "Starting…"}</span>;
+    case "paused": return <span className="music-chip music-neutral"><Pause className="h-3 w-3" />Paused</span>;
+    case "stopping": return <span className="music-chip music-warn"><Loader2 className="h-3 w-3 animate-spin" />Taking too long, stopping…</span>;
+    case "done": return job.inLibrary ? <span className="music-ok music-chip"><CheckCircle2 className="h-3 w-3" />In your Library{via}</span> : <span className="music-pending music-chip"><Loader2 className="h-3 w-3 animate-spin" />Verifying &amp; adding to Library{via}</span>;
+    case "failed": return <span className="music-error music-chip"><AlertTriangle className="h-3 w-3" />{job.error ?? "Couldn’t download"}</span>;
+    default: return <span className="music-chip music-warn"><Square className="h-3 w-3" />Stopped</span>;
+  }
+}
+function QueueRow({ job, position, children }: { job: Job; position?: number; children: ReactNode }) {
+  const active = job.status === "running";
+  return <li className={`music-queue-row relative flex flex-wrap items-center gap-3 border-b px-5 py-3 ${active ? "is-active" : ""}`}>
+    <Cover src={job.cover ?? undefined} />
+    <div className="min-w-0 flex-1"><strong className="block truncate text-sm" title={job.url ?? undefined}>{jobTitle(job)}</strong><small className="music-muted block truncate">{[job.artist, job.items > 1 ? `${job.completed}/${job.items} tracks` : null, ["done", "failed", "cancelled"].includes(job.status) ? ago(job.finishedAt) : null].filter(Boolean).join(" · ")}</small><div className="mt-1.5"><QueueStatus job={job} position={position} /></div></div>
+    <div className="flex items-center gap-2">{children}</div>
+    {active && <span className="music-indeterminate" aria-hidden="true" />}
+  </li>;
+}
 function Empty({ children }: { children: ReactNode }) { return <p className="music-muted px-5 py-12 text-center text-sm">{children}</p>; }
 
 export function MusicPage() {
@@ -73,9 +101,16 @@ export function MusicPage() {
   const registry = useQuery({ queryKey: ["music-registry", registryUrl], queryFn: () => api<Registry>(`/api/music/registry?url=${encodeURIComponent(registryUrl)}`), enabled: authed && tab === "settings" });
   const imports = useQuery({ queryKey: ["music-imports"], queryFn: () => api<{ id: string; metadata_json: string; status: string; error?: string }[]>("/api/music/imports"), enabled: authed && tab === "settings", refetchInterval: 3000 });
   const jobs = downloads.data?.jobs ?? [];
-  const activeJobs = jobs.filter(job => ["queued", "running"].includes(job.status));
+  const activeJobs = jobs.filter(job => ["queued", "running", "paused", "stopping"].includes(job.status));
   const finishedJobs = jobs.filter(job => ["done", "failed", "cancelled"].includes(job.status));
   const running = jobs.find(job => job.status === "running");
+  const [, tick] = useState(0);
+  useEffect(() => { if (!running) return; const timer = setInterval(() => tick(n => n + 1), 1000); return () => clearInterval(timer); }, [running]);
+  useEffect(() => { setMessage(""); setMenu(null); }, [tab]);
+  useEffect(() => { if (!message) return; const timer = setTimeout(() => setMessage(""), 6000); return () => clearTimeout(timer); }, [message]);
+  // When a download lands in the Library, refresh it right away instead of waiting for the next poll.
+  const landed = jobs.filter(job => job.inLibrary).map(job => job.id).join();
+  useEffect(() => { if (landed) void qc.invalidateQueries({ queryKey: ["music-library"] }); }, [landed, qc]);
   const installedCount = mornye.data?.providers.filter(provider => provider.installed).length ?? 0;
   useEffect(() => {
     const audio = audioRef.current;
@@ -91,10 +126,10 @@ export function MusicPage() {
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not start download"); }
   }
-  async function clearFinishedDownloads() {
+  async function clearFinishedDownloads(ids?: string[]) {
     try {
-      const result = await api<{ cleared: number }>("/api/music/mornye/downloads/finished", { method: "DELETE" });
-      setMessage(`Cleared ${result.cleared} finished queue ${result.cleared === 1 ? "entry" : "entries"}. Your music files are safe.`);
+      const result = await api<{ cleared: number }>("/api/music/mornye/downloads/finished", { method: "DELETE", body: JSON.stringify(ids ? { ids } : {}) });
+      if (!ids) setMessage(`Cleared ${result.cleared} finished ${result.cleared === 1 ? "download" : "downloads"}. Your music files are safe.`);
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not clear downloads"); }
   }
@@ -103,11 +138,11 @@ export function MusicPage() {
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not stop download"); }
   }
   async function retryCdLossless(job: Job) {
-    const url = job.payload?.url;
+    const url = job.url;
     if (!url) return;
     try {
+      // The server hides the old attempt once the same link is queued again, so the row is replaced, not duplicated.
       await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: "LOSSLESS" }) });
-      setMessage("CD Lossless retry added to the queue.");
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not retry download"); }
   }
@@ -216,9 +251,17 @@ export function MusicPage() {
         </div>)}
       </div>}
       {tab === "queue" && <div className="music-body min-h-64">
-        <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-5"><div><p className="music-eyebrow">DOWNLOADS</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Queue</h1><p className="music-muted mt-1 text-sm">Provider order: Qobuz → Tidal → Deezer.</p></div><button className={secondary} disabled={!finishedJobs.length} onClick={() => void clearFinishedDownloads()}><Trash2 className="h-4 w-4" />Clear finished</button></div>
-        {!jobs.length && <Empty>No downloads queued.</Empty>}
-        {jobs.map(job => <div key={job.id} className="music-queue-row flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4"><div className="min-w-0"><strong className="block max-w-xl truncate text-sm">{job.payload?.url ?? job.payload?.items_detail?.[0]?.source ?? job.id}</strong><small className="music-muted">{job.payload?.items_detail?.[0]?.provider ? `${job.payload.items_detail[0].provider} · ` : ""}{job.payload?.completed_items ?? 0}/{job.payload?.items ?? 1} tracks</small>{job.error && <p className="mt-1 text-xs text-red-600">{job.error}</p>}{job.timed_out && <p className="mt-1 text-xs text-amber-700">Provider took too long. Stopping this download; retry at CD Lossless once it stops.</p>}{job.status === "failed" && <p className="mt-1 text-xs text-amber-700">Provider could not deliver this track. Try CD Lossless or a different link.</p>}{job.status === "cancelled" && <p className="mt-1 text-xs text-amber-700">Download stopped. You can retry at CD Lossless.</p>}</div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${job.status === "done" ? "music-ok" : job.status === "failed" ? "music-error" : "music-pending"}`}>{job.timed_out ? "stopping" : job.status}</span>{["queued", "running", "paused"].includes(job.status) && <button className={secondary} onClick={() => void stopDownload(job)}>Stop</button>}{["failed", "cancelled"].includes(job.status) && job.payload?.url && <button className={secondary} onClick={() => void retryCdLossless(job)}>Retry CD Lossless</button>}</div></div>)}
+        <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-5"><div><p className="music-eyebrow">DOWNLOADS</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Queue</h1><p className="music-muted mt-1 text-sm">Qobuz → Tidal → Deezer, one track at a time. Finished downloads tidy themselves away after a day.</p></div>{finishedJobs.length > 0 && <button className={secondary} onClick={() => void clearFinishedDownloads()}><Trash2 className="h-4 w-4" />Clear {finishedJobs.length} finished</button>}</div>
+        {!jobs.length && <div className="flex flex-col items-center gap-3 px-5 py-14 text-center"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-blue-100 text-blue-600"><Download className="h-6 w-6" /></span><strong>Nothing downloading</strong><p className="music-muted max-w-sm text-sm">Search for a track in Discover or paste a Spotify, Tidal, Qobuz, or Deezer link above.</p><button className={primary} onClick={() => setTab("discover")}><Search className="h-4 w-4" />Find music</button></div>}
+        {activeJobs.length > 0 && <QueueSection label={`In progress · ${activeJobs.length}`}>{activeJobs.map((job, index) => <QueueRow key={job.id} job={job} position={index}>
+          {job.status !== "stopping" && <button className={secondary} onClick={() => void stopDownload(job)} aria-label={`Stop ${jobTitle(job)}`}><Square className="h-3.5 w-3.5" />Stop</button>}
+        </QueueRow>)}</QueueSection>}
+        {finishedJobs.length > 0 && <QueueSection label="Recent">{finishedJobs.map(job => { const track = library.data?.find(item => job.fileIds.includes(item.id)); return <QueueRow key={job.id} job={job}>
+          {track && <button className={primary} onClick={() => void playTrack(track)}><Play className="h-3.5 w-3.5" />Play</button>}
+          {job.inLibrary && <button className={`${secondary} hidden sm:inline-flex`} onClick={() => setTab("library")}>Library</button>}
+          {["failed", "cancelled"].includes(job.status) && job.url && <button className={secondary} onClick={() => void retryCdLossless(job)}><RotateCcw className="h-3.5 w-3.5" />Retry in CD quality</button>}
+          <button className="music-dismiss" onClick={() => void clearFinishedDownloads([job.id])} aria-label={`Remove ${jobTitle(job)} from the queue`} title="Remove from queue"><X className="h-4 w-4" /></button>
+        </QueueRow>; })}</QueueSection>}
       </div>}
       {tab === "settings" && <div className="music-body space-y-6 px-5 py-5">
         <div><p className="music-eyebrow">CONFIGURATION</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Extensions & Settings</h1><p className="music-muted mt-1 text-sm">Manage the Mornye runtime and import FLAC files you already own.</p></div>
@@ -227,7 +270,7 @@ export function MusicPage() {
         <section className="music-settings-card space-y-3"><div><h2 className="font-semibold">Extension repository</h2><p className="music-muted text-sm">Python utilities and provider adapters are installed from separate Mornye registries.</p></div><form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); const url = registryInput.trim(); localStorage.setItem("music-registry-url", url); setRegistryUrl(url); }}><input className="music-field min-w-0 flex-1 rounded-lg px-3 py-2 text-sm" aria-label="Extension registry URL" value={registryInput} onChange={event => setRegistryInput(event.target.value)} /><button className={secondary}>Load registry</button></form><button className={primary} disabled={!registry.data || !mornye.data?.connected || installing} onClick={() => { setInstalling(true); void api("/api/music/registry/install", { method: "POST", body: JSON.stringify({ url: registryUrl }) }).then(async () => { setMessage("Registry installed in Mornye."); await mornye.refetch(); }).catch(error => setMessage(error instanceof Error ? error.message : "Installation failed")).finally(() => setInstalling(false)); }}>{installing ? "Installing…" : "Install registry on server"}</button>{registry.isError && <p className="text-xs text-red-600">Could not load this registry.</p>}<div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{registry.data?.extensions.map(extension => { const installed = mornye.data?.providers.some(provider => provider.provider === `ext:${extension.id}` && provider.installed); return <div key={extension.id} className="music-extension rounded-lg p-3 text-sm"><strong>{extension.display_name}</strong><span className="music-muted ml-2 text-xs">{extension.category}</span><small className={`mt-1 block ${installed ? "text-emerald-700" : "text-amber-700"}`}>{installed ? "Installed" : "Not installed"}</small></div>; })}</div><p className="music-muted text-xs">{installedCount} extensions installed in Mornye.</p></section>
         <section className="music-settings-card space-y-3"><div><h2 className="font-semibold">Import your FLAC</h2><p className="music-muted text-sm">Select a catalog result in Discover, then import a FLAC file to verify and tag it.</p></div><div className="flex flex-wrap items-center gap-2"><input type="file" accept=".flac,audio/flac" onChange={event => setFile(event.target.files?.[0] ?? null)} aria-label="Choose FLAC file" /><button className={primary} disabled={!file || !selected} onClick={() => void importFile()}><Upload className="h-4 w-4" />Import selected track</button></div>{selected && <p className="music-muted text-xs">Selected: {selected.title} · {selected.artists.join(", ")}</p>}{importMessage && <p role="status" className="text-sm">{importMessage}</p>}{imports.data?.map(job => <div key={job.id} className="flex justify-between gap-2 border-t pt-2 text-xs"><span className="truncate">{(JSON.parse(job.metadata_json) as Track).title}</span><span>{job.status}{job.error ? ` · ${job.error}` : ""}</span></div>)}</section>
       </div>}
-      {running && <div className="music-progress mx-4 mb-3 flex items-center gap-3 rounded-lg px-3 py-2 text-xs"><span className="h-2 w-2 animate-pulse rounded-full bg-blue-600" /><span className="min-w-0 flex-1 truncate">Downloading {running.payload?.url ?? "music"}</span><span>{running.payload?.completed_items ?? 0}/{running.payload?.items ?? 1}</span><button className="font-semibold text-blue-700" onClick={() => setTab("queue")}>View queue</button></div>}
+      {running && tab !== "queue" && <div className="music-progress mx-4 mb-3 flex items-center gap-3 rounded-lg px-3 py-2 text-xs"><Loader2 className="h-3.5 w-3.5 animate-spin" /><span className="min-w-0 flex-1 truncate">Downloading <strong>{jobTitle(running)}</strong>{running.artist ? ` · ${running.artist}` : ""}</span><span className="tabular-nums">{elapsed(running.startedAt)}</span><button className="font-semibold text-blue-700" onClick={() => setTab("queue")}>View queue</button></div>}
       {playing && <div className="music-now-playing flex flex-wrap items-center gap-3 border-t px-4 py-3"><Cover id={playing.id} /><div className="min-w-0 flex-1 sm:max-w-48"><strong className="block truncate text-xs">{playing.title}</strong><span className="music-muted block truncate text-[11px]">{playing.artist}</span><QualityBadge track={playing} compact /></div><button className={secondary} onClick={() => { if (!audioRef.current) return; if (audioRef.current.paused) void audioRef.current.play(); else audioRef.current.pause(); }} aria-label={paused ? "Play" : "Pause"}>{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button><span className="music-muted text-xs">{time(position)}</span><input aria-label="Seek" type="range" min={0} max={playing.duration || audioRef.current?.duration || 1} value={position} onChange={event => { const next = Number(event.target.value); if (audioRef.current) audioRef.current.currentTime = next; setPosition(next); }} className="min-w-28 flex-1 accent-[#2563EB]" /><span className="music-muted text-xs">{time(playing.duration)}</span><Volume2 className="h-4 w-4" /><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={event => setVolume(Number(event.target.value))} className="w-20 accent-[#2563EB]" /><button className={secondary} onClick={() => setOpenWith(true)}>Open stream with…</button><audio ref={audioRef} src={streamSrc} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onError={() => setMessage("This browser could not play the FLAC. Use Open stream with for VLC or another player.")} className="hidden" /></div>}
     </section>
     {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}

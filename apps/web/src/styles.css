@@ -740,6 +740,24 @@ body {
 .music-quality { color: #8a620b; border: 1px solid rgba(234,179,8,.24); background: #fff4d6; }
 .music-pending, .music-progress, .music-notice { color: #1e4e9e; background: rgba(37,99,235,.09); }
 .music-error { color: #b91c1c; background: rgba(239,68,68,.1); }
+.music-chip { display: inline-flex; max-width: 100%; align-items: center; gap: 5px; overflow: hidden; border-radius: 999px; padding: 3px 9px; font-size: 11px; font-weight: 600; white-space: nowrap; text-overflow: ellipsis; }
+.music-neutral { color: #475569; background: rgba(100,116,139,.12); }
+.music-warn { color: #92400e; background: rgba(245,158,11,.14); }
+.music-queue-row { overflow: hidden; transition: background .2s; }
+.music-queue-row:hover { background: rgba(255,255,255,.45); }
+.music-queue-row.is-active { background: rgba(37,99,235,.05); }
+.music-dismiss { display: grid; width: 32px; height: 32px; place-items: center; border-radius: 8px; color: #64748b; opacity: .55; transition: opacity .15s, background .15s; }
+.music-queue-row:hover .music-dismiss, .music-dismiss:focus-visible { opacity: 1; }
+.music-dismiss:hover { color: #0f172a; background: rgba(100,116,139,.14); }
+.music-indeterminate { position: absolute; inset: auto 0 0 0; height: 2px; overflow: hidden; background: rgba(37,99,235,.12); }
+.music-indeterminate::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 30%; background: #2563eb; border-radius: 2px; animation: music-slide 1.4s ease-in-out infinite; }
+@keyframes music-slide { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { .music-indeterminate::after { animation: none; width: 100%; opacity: .5; } }
+:root[data-theme="dark"] .music-neutral { color: #cbd5e1; background: rgba(255,255,255,.1); }
+:root[data-theme="dark"] .music-warn { color: #fcd34d; }
+:root[data-theme="dark"] .music-dismiss { color: #a8b6c8; }
+:root[data-theme="dark"] .music-dismiss:hover { color: #fff; background: rgba(255,255,255,.12); }
+:root[data-theme="dark"] .music-queue-row:hover { background: rgba(255,255,255,.06); }
 .music-settings-card { padding: 16px; border: 1px solid rgba(71,85,105,.14); border-radius: 12px; background: rgba(255,255,255,.45); }
 .music-field, .music-extension { border: 1px solid rgba(71,85,105,.16); background: rgba(255,255,255,.75); color: #17202b; }
 .music-now-playing { background: rgba(255,255,255,.65); backdrop-filter: blur(18px); }

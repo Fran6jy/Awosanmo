@@ -54,11 +54,12 @@ function run(binary: string, args: string[]): Promise<void> {
     child.on("close", code => code === 0 ? resolve() : reject(new Error(`${binary} exited ${code}: ${error}`)));
   });
 }
-export async function verifyFlac(file: string, expected?: { bitDepth: number; sampleRate: number }) {
+export async function verifyFlac(file: string, expected?: { bitDepth: number; sampleRate: number }, options: { allowMissingMd5?: boolean } = {}) {
   const info = await readStreamInfo(file);
   if (expected && (info.bitDepth !== expected.bitDepth || info.sampleRate !== expected.sampleRate)) throw new Error("FLAC quality differs from manifest");
-  if (/^0+$/.test(info.audioMd5)) throw new Error("FLAC has no audio MD5");
-  // libFLAC decodes the whole stream and checks the STREAMINFO MD5.
+  if (!options.allowMissingMd5 && /^0+$/.test(info.audioMd5)) throw new Error("FLAC has no audio MD5");
+  // libFLAC decodes the whole stream, checking every frame CRC and, when present, the STREAMINFO MD5.
+  // Some providers ship FLACs with an unset MD5; a clean full decode is still the strongest check available.
   await run("flac", ["--test", "--silent", file]);
   return info;
 }
