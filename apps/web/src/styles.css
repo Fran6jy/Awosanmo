@@ -1223,3 +1223,8 @@ body {
   .settings-pane { padding: 16px; }
   .settings-form { grid-template-columns: 1fr; }
 }
+.settings-pane .appearance-settings { flex-wrap: wrap; align-items: center; }
+.settings-pane .appearance-settings > .min-w-0 { flex: 1 1 220px; }
+.settings-pane .appearance-preview { width: 176px; height: 110px; border-radius: 10px; }
+.settings-pane .appearance-preview svg { display: none; }
+.settings-embedded h2 { font-size: 15px !important; }

@@ -78,7 +78,7 @@ export function SystemPage() {
               <Group title="Change password">
                 <form onSubmit={(e) => { e.preventDefault(); changePassword.mutate(); }} className="settings-form">
                   <input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} placeholder="Current password" className="field" autoComplete="current-password" />
-                  <input type="password" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} placeholder="New password (8+ characters)" className="field" autoComplete="new-password" />
+                  <input type="password" value={nextPassword} onChange={(e) => setNextPassword(e.target.value)} placeholder="New password" title="At least 8 characters" className="field" autoComplete="new-password" />
                   <button disabled={changePassword.isPending || currentPassword.length < 1 || nextPassword.length < 8} className="btn-primary min-h-10 px-5">{changePassword.isPending ? "Saving…" : "Change"}</button>
                 </form>
                 {passwordMessage ? <p className="settings-note">{passwordMessage}</p> : null}
