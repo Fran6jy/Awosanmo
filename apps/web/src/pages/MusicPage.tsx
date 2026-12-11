@@ -225,7 +225,7 @@ export function MusicPage() {
       </div>
       {message && <div role="status" className="music-notice mx-4 mt-3 rounded-lg px-3 py-2 text-sm">{message}<button className="ml-3 underline" onClick={() => setMessage("")}>Dismiss</button></div>}
       {tab === "discover" && <div className="music-body">
-        <TableHeader />
+        {submitted && <TableHeader />}
         {search.isLoading && <Empty>Searching the catalog…</Empty>}
         {search.isError && <Empty>Search failed. Try again.</Empty>}
         {submitted && search.data?.length === 0 && <Empty>No matches found for “{submitted}”.</Empty>}
