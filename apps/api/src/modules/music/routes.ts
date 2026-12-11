@@ -9,7 +9,8 @@ import path from "node:path";
 import multer from "multer";
 import { config } from "../../config.js";
 import { db } from "../../db/schema.js";
-import { safeMusicPath, tagVerifiedFlac, readStreamInfo } from "./flac.js";
+import { safeMusicPath, tagVerifiedFlac, readStreamInfo, readFlacPicture } from "./flac.js";
+import { getOwnedFile, getDiskPath, deleteFile } from "../files/fileService.js";
 import { searchCatalog } from "./catalog.js";
 import { DEFAULT_REGISTRY, readRegistry } from "./registry.js";
 import { allowedMusicUrl, mornyeConfigured, mornyeRequest } from "./mornye.js";
@@ -115,6 +116,45 @@ musicRoutes.get("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
   try { res.json(await mornyeRequest("/api/v1/downloads")); }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
+});
+musicRoutes.get("/library", async (req: any, res) => {
+  const rows = db.prepare(`SELECT f.*, s.source_path FROM files f JOIN folders d ON d.id = f.folder_id
+    LEFT JOIN music_synced_files s ON s.file_id = f.id
+    WHERE f.user_id = ? AND f.selected = 1 AND d.user_id = ? AND d.name = 'Music' AND d.parent_id IS NULL AND lower(f.name) LIKE '%.flac'
+    ORDER BY f.created_at DESC LIMIT 200`).all(req.user.id, req.user.id) as any[];
+  const result = await Promise.all(rows.map(async row => {
+    const info = await readStreamInfo(getDiskPath(row)).catch(() => null);
+    const parts = row.source_path ? path.relative(path.resolve(config.dataDir, "music-downloads"), row.source_path).split(path.sep) : [];
+    const artist = parts.length >= 2 ? parts[0] : row.name.replace(/\.flac$/i, "").split(" - ").at(-1) ?? "Unknown artist";
+    const album = parts.length >= 2 ? parts[1] : "Music";
+    const stem = row.name.replace(/\.flac$/i, "");
+    const title = stem.endsWith(` - ${artist}`) ? stem.slice(0, -artist.length - 3) : stem;
+    return { id: row.id, folderId: row.folder_id, name: row.name, title, artist, album, size: row.size, duration: info?.sampleRate ? info.totalSamples / info.sampleRate : row.duration, bitDepth: info?.bitDepth ?? null, sampleRate: info?.sampleRate ?? null };
+  }));
+  res.json(result);
+});
+musicRoutes.get("/library/:id/cover", async (req: any, res) => {
+  const row = db.prepare(`SELECT f.id FROM files f JOIN folders d ON d.id = f.folder_id WHERE f.id = ? AND f.user_id = ? AND d.user_id = ? AND d.name = 'Music' AND d.parent_id IS NULL`).get(req.params.id, req.user.id, req.user.id);
+  if (!row) return res.sendStatus(404);
+  const file = getOwnedFile(req.params.id, req.user.id);
+  if (!file) return res.sendStatus(404);
+  const picture = await readFlacPicture(getDiskPath(file)).catch(() => null);
+  if (!picture) return res.sendStatus(404);
+  res.setHeader("Content-Type", picture.mime);
+  res.setHeader("Cache-Control", "private, max-age=3600");
+  res.send(picture.data);
+});
+musicRoutes.delete("/library/:id", async (req: any, res) => {
+  const row = db.prepare(`SELECT s.source_path FROM files f JOIN folders d ON d.id = f.folder_id LEFT JOIN music_synced_files s ON s.file_id = f.id
+    WHERE f.id = ? AND f.user_id = ? AND d.user_id = ? AND d.name = 'Music' AND d.parent_id IS NULL`).get(req.params.id, req.user.id, req.user.id) as { source_path: string | null } | undefined;
+  if (!row) return res.sendStatus(404);
+  if (row.source_path) {
+    const root = path.resolve(config.dataDir, "music-downloads");
+    const source = path.resolve(row.source_path);
+    if (source.startsWith(root + path.sep)) await fs.promises.rm(source, { force: true });
+  }
+  if (!deleteFile(req.params.id, req.user.id)) return res.sendStatus(404);
+  res.sendStatus(204);
 });
 const mornyeLibrary = path.resolve(config.dataDir, "music-downloads");
 const audioSuffix = /\.(flac|mp3|m4a|alac|wav|aiff|ogg|opus)$/i;

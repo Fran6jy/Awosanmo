@@ -187,7 +187,7 @@ function WindowControls() {
 
 function MenuBar() {
   const { pathname } = useLocation();
-  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/system") ? "System" : "Dashboard";
+  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Dashboard";
   return (
     <div className="os-menubar fixed inset-x-0 top-0 z-40 hidden h-8 items-center justify-between px-4 text-xs lg:flex">
       <div className="flex items-center gap-4">
@@ -232,8 +232,8 @@ export function useWallpaper() {
 export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const home = pathname === "/";
-  const files = pathname.startsWith("/files");
-  const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/system") ? "System" : "Awosanmo";
+  const files = pathname.startsWith("/files") || pathname.startsWith("/music");
+  const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Awosanmo";
   const [wallpaper, setWallpaper] = useState<string | null>(null);
   const wallpaperRef = useRef<string | null>(null);
   const refreshWallpaper = useCallback(async () => {

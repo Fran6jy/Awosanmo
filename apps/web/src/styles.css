@@ -716,6 +716,41 @@ body {
 .finder-actionbar { padding: 16px; }
 .finder-selection { margin-top: 0 !important; border-radius: 0 !important; border-top: 0 !important; border-bottom: 1px solid rgba(71,85,105,.16) !important; box-shadow: none !important; }
 .finder-content { margin-top: 0 !important; border-radius: 0 0 14px 14px !important; border-top: 0 !important; }
+.music-window { color: var(--app-text); }
+.finder-titlebar.music-titlebar { grid-template-columns: minmax(180px, 1fr) auto minmax(180px, 1fr); }
+.music-toolbar, .music-table-head, .music-queue-row, .music-now-playing { border-color: rgba(71,85,105,.15); }
+.music-toolbar { background: rgba(232,239,247,.34); }
+.music-tabs { background: rgba(100,116,139,.09); }
+.music-tabs button { color: #435267; }
+.music-tabs button:hover { background: rgba(255,255,255,.7); }
+.music-tabs button.is-active, .music-primary { color: #fff !important; background: #2563eb !important; }
+.music-primary:hover:not(:disabled), .music-tabs button.is-active:hover { background: #1d4ed8 !important; }
+.music-secondary { border: 1px solid rgba(0,0,0,.1); color: #262e3a; background: #fff; }
+.music-secondary:hover { background: #f3f7fc; }
+.music-status { color: #64748b; background: rgba(100,116,139,.12); }
+.music-status.is-online, .music-ok { color: #057a55; background: rgba(16,185,129,.13); }
+.music-body { min-height: 340px; }
+.music-eyebrow { color: #3979cf; font-size: 10px; font-weight: 800; }
+.music-muted { color: #64748b; }
+.music-grid { display: grid; grid-template-columns: minmax(180px, 2fr) minmax(130px, 1.35fr) minmax(130px, 1.35fr) 72px minmax(130px, 1.5fr); align-items: center; gap: 14px; }
+.music-table-head { color: #68788d; background: rgba(255,255,255,.55); }
+.music-row { min-height: 70px; padding: 10px 20px; border-bottom: 1px solid rgba(71,85,105,.1); }
+.music-row:hover { background: rgba(255,255,255,.5); }
+.music-quality { color: #8a620b; border: 1px solid rgba(234,179,8,.24); background: #fff4d6; }
+.music-pending, .music-progress, .music-notice { color: #1e4e9e; background: rgba(37,99,235,.09); }
+.music-error { color: #b91c1c; background: rgba(239,68,68,.1); }
+.music-settings-card { padding: 16px; border: 1px solid rgba(71,85,105,.14); border-radius: 12px; background: rgba(255,255,255,.45); }
+.music-field, .music-extension { border: 1px solid rgba(71,85,105,.16); background: rgba(255,255,255,.75); color: #17202b; }
+.music-now-playing { background: rgba(255,255,255,.65); backdrop-filter: blur(18px); }
+:root[data-theme="dark"] .music-toolbar, :root[data-theme="dark"] .music-table-head, :root[data-theme="dark"] .music-now-playing { background: rgba(13,18,27,.5); }
+:root[data-theme="dark"] .music-tabs { background: rgba(255,255,255,.08); }
+:root[data-theme="dark"] .music-tabs button { color: #c7d2e2; }
+:root[data-theme="dark"] .music-secondary, :root[data-theme="dark"] .music-field, :root[data-theme="dark"] .music-extension { color: #f4f7fb; border-color: rgba(255,255,255,.16); background: rgba(255,255,255,.09); }
+:root[data-theme="dark"] .music-secondary:hover, :root[data-theme="dark"] .music-row:hover { background: rgba(255,255,255,.14); }
+:root[data-theme="dark"] .music-muted { color: #a8b6c8; }
+:root[data-theme="dark"] .music-settings-card { border-color: rgba(255,255,255,.14); background: rgba(255,255,255,.05); }
+@media (max-width: 850px) { .music-grid { grid-template-columns: minmax(150px,1fr) minmax(120px,1fr) auto; } .music-grid > :nth-child(3), .music-grid > :nth-child(4) { display: none; } }
+@media (max-width: 520px) { .finder-titlebar.music-titlebar { grid-template-columns: 55px 1fr auto; padding-inline: 10px; } .music-titlebar .window-controls { gap: 5px; width: 55px; } .music-titlebar .window-controls span { width: 9px; height: 9px; } .music-status { font-size: 9px; } .music-grid { grid-template-columns: minmax(0,1fr) auto; gap: 7px; } .music-grid > :nth-child(2) { display: none; } .music-row { padding: 9px 12px; } }
 .file-actions a, .file-actions button { color: #33465c !important; background: rgba(255,255,255,.28); }
 .file-actions a:hover, .file-actions button:hover { color: #075fa8 !important; background: rgba(255,255,255,.8); }
 .appearance-settings { display: flex; align-items: center; gap: 18px; padding: 18px; border-radius: 14px; }

@@ -24,7 +24,7 @@ export function FilesPage() {
   const [query, setQuery] = useState("");
   const [remoteUrl, setRemoteUrl] = useState("");
   const [mobileUrlOpen, setMobileUrlOpen] = useState(false);
-  const [folderId, setFolderId] = useState("root");
+  const [folderId, setFolderId] = useState(() => new URLSearchParams(window.location.search).get("folderId") || "root");
   const [renaming, setRenaming] = useState<FileRow | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [uploadPct, setUploadPct] = useState<number | null>(null);

@@ -2,11 +2,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import Hls from "hls.js";
-import { ArrowLeft, Check, Copy, Download, Expand, ExternalLink, FileText, Image as ImageIcon, Loader2, Maximize2, Minus, Music, Plus, Share2, Video, X } from "lucide-react";
+import { ArrowLeft, Download, Expand, ExternalLink, FileText, Image as ImageIcon, Loader2, Maximize2, Minus, Music, Plus, Video } from "lucide-react";
 import { API_URL, api, token } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { previewKind } from "../lib/fileTypes";
 import { ThemeToggle } from "../components/ThemeToggle";
+import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
 import { pushToast } from "../components/Toast";
 
 type FileRow = {
@@ -24,7 +25,6 @@ export function FileViewer() {
   const [text, setText] = useState<string | null>(null);
   const [forceTranscode, setForceTranscode] = useState(false);
   const [externalMenu, setExternalMenu] = useState(false);
-  const [copied, setCopied] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [pdfZoom, setPdfZoom] = useState(100);
   const file = useQuery({ queryKey: ["file", id], queryFn: () => api<FileRow>(`/api/files/${id}`), enabled: Boolean(id) && authed });
@@ -133,51 +133,6 @@ export function FileViewer() {
     window.location.href = `${API_URL}/api/download/${id}?dt=${encodeURIComponent(downloadToken)}`;
   }
 
-  function externalUrl() {
-    return src ? new URL(src, window.location.origin).href : "";
-  }
-
-  function openInVlc() {
-    const absolute = externalUrl();
-    if (!absolute) return;
-    setExternalMenu(false);
-    if (/Android/i.test(navigator.userAgent)) {
-      const target = absolute.replace(/^https?:\/\//, "");
-      const scheme = absolute.startsWith("https:") ? "https" : "http";
-      window.location.href = `intent://${target}#Intent;scheme=${scheme};action=android.intent.action.VIEW;category=android.intent.category.BROWSABLE;package=org.videolan.vlc;end`;
-      return;
-    }
-    window.location.href = `vlc://${absolute}`;
-  }
-
-  async function shareExternal() {
-    if (!src) return;
-    const absolute = externalUrl();
-    if (navigator.share) {
-      try {
-        await navigator.share({ title: meta?.name ?? "Awosanmo stream", url: absolute });
-        setExternalMenu(false);
-        return;
-      } catch (error) {
-        if ((error as DOMException).name !== "AbortError") console.warn("Share failed", error);
-        else return;
-      }
-    }
-    await copyExternal();
-  }
-
-  async function copyExternal() {
-    const absolute = externalUrl();
-    if (!absolute) return;
-    try {
-      await navigator.clipboard.writeText(absolute);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      window.prompt("Copy this private stream URL:", absolute);
-    }
-  }
-
   async function enterFullscreen() {
     const target = viewerRef.current;
     if (!target) return;
@@ -267,21 +222,7 @@ export function FileViewer() {
           {src && meta && kind === "file" ? <Empty icon={FileText} title="Preview unavailable" detail="This file type can be downloaded from your library." /> : null}
         </div>
       </section>
-      {externalMenu ? (
-        <div className="scrim fixed inset-0 z-50 flex items-end justify-center p-3 sm:items-center" onClick={() => setExternalMenu(false)}>
-          <section className="external-sheet panel w-full max-w-sm p-3" onClick={(e) => e.stopPropagation()} aria-modal="true" role="dialog" aria-label="Open stream with">
-            <div className="flex items-center justify-between px-2 py-1">
-              <div><h2 className="font-semibold text-white">Open stream with</h2><p className="mt-0.5 text-xs text-slate-400">Choose how this device should receive it.</p></div>
-              <button onClick={() => setExternalMenu(false)} className="icon-btn" aria-label="Close"><X className="h-4 w-4" /></button>
-            </div>
-            <div className="mt-2 grid gap-1">
-              <button onClick={openInVlc} className="external-choice"><Video /><span><b>VLC</b><small>Open directly in the VLC app</small></span></button>
-              <button onClick={() => void shareExternal()} className="external-choice"><Share2 /><span><b>Another app</b><small>Use Android or iOS sharing</small></span></button>
-              <button onClick={() => void copyExternal()} className="external-choice"><span className="grid h-5 w-5 place-items-center">{copied ? <Check /> : <Copy />}</span><span><b>{copied ? "Copied" : "Copy stream URL"}</b><small>Paste into any network player</small></span></button>
-            </div>
-          </section>
-        </div>
-      ) : null}
+      {externalMenu && src ? <OpenStreamWithModal src={src} title={meta?.name ?? "Awosanmo stream"} onClose={() => setExternalMenu(false)} /> : null}
     </main>
   );
 }

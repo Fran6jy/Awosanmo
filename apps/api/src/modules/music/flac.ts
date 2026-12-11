@@ -12,6 +12,39 @@ export async function readStreamInfo(file: string) {
     return { sampleRate: Number((packed >> 44n) & 0xfffffn), channels: Number((packed >> 41n) & 7n) + 1, bitDepth: Number((packed >> 36n) & 31n) + 1, totalSamples: Number(packed & 0xfffffffffn), audioMd5: header.subarray(26, 42).toString("hex") };
   } finally { await handle.close(); }
 }
+export async function readFlacPicture(file: string): Promise<{ mime: string; data: Buffer } | null> {
+  const handle = await open(file, "r");
+  try {
+    const magic = Buffer.alloc(4);
+    if ((await handle.read(magic, 0, 4, 0)).bytesRead !== 4 || magic.toString("ascii") !== "fLaC") return null;
+    let offset = 4;
+    for (let blocks = 0; blocks < 64; blocks++) {
+      const header = Buffer.alloc(4);
+      if ((await handle.read(header, 0, 4, offset)).bytesRead !== 4) return null;
+      const last = Boolean(header[0] & 0x80);
+      const type = header[0] & 0x7f;
+      const length = header.readUIntBE(1, 3);
+      offset += 4;
+      if (type === 6 && length <= 12 * 1024 * 1024) {
+        const block = Buffer.alloc(length);
+        if ((await handle.read(block, 0, length, offset)).bytesRead !== length || length < 32) return null;
+        let pos = 4;
+        const mimeLength = block.readUInt32BE(pos); pos += 4;
+        if (mimeLength > 80 || pos + mimeLength + 4 > length) return null;
+        const mime = block.toString("ascii", pos, pos + mimeLength); pos += mimeLength;
+        const descriptionLength = block.readUInt32BE(pos); pos += 4 + descriptionLength;
+        if (pos + 20 > length) return null;
+        pos += 16;
+        const dataLength = block.readUInt32BE(pos); pos += 4;
+        if (!["image/jpeg", "image/png"].includes(mime) || dataLength > 10 * 1024 * 1024 || pos + dataLength > length) return null;
+        return { mime, data: block.subarray(pos, pos + dataLength) };
+      }
+      offset += length;
+      if (last) break;
+    }
+    return null;
+  } finally { await handle.close(); }
+}
 function run(binary: string, args: string[]): Promise<void> {
   return new Promise((resolve, reject) => {
     const child = spawn(binary, args, { windowsHide: true, stdio: ["ignore", "ignore", "pipe"] });
