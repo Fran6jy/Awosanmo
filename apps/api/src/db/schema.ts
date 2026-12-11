@@ -11,6 +11,11 @@ db.pragma("foreign_keys = ON");
 export function migrate() {
   fs.mkdirSync(path.dirname(config.dbPath), { recursive: true });
   db.exec(`
+    CREATE TABLE IF NOT EXISTS music_hidden_downloads (
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      job_id TEXT NOT NULL,
+      PRIMARY KEY (user_id, job_id)
+    );
     CREATE TABLE IF NOT EXISTS music_imports (
       id TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

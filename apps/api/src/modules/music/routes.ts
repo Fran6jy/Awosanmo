@@ -114,8 +114,29 @@ musicRoutes.post("/mornye/downloads", async (req: any, res) => {
 });
 musicRoutes.get("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
-  try { res.json(await mornyeRequest("/api/v1/downloads")); }
+  try {
+    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string }[] };
+    const hidden = new Set((db.prepare("SELECT job_id FROM music_hidden_downloads WHERE user_id = ?").all(req.user.id) as { job_id: string }[]).map(row => row.job_id));
+    res.json({ ...data, jobs: (data.jobs ?? []).filter(job => !hidden.has(job.id)) });
+  }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
+});
+musicRoutes.delete("/mornye/downloads/finished", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  try {
+    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string }[] };
+    const finished = (data.jobs ?? []).filter(job => ["done", "failed", "cancelled"].includes(job.status));
+    const insert = db.prepare("INSERT OR IGNORE INTO music_hidden_downloads (user_id, job_id) VALUES (?, ?)");
+    const save = db.transaction(() => {
+      for (const job of finished) insert.run(req.user.id, job.id);
+      const visible = new Set((data.jobs ?? []).map(job => job.id));
+      for (const row of db.prepare("SELECT job_id FROM music_hidden_downloads WHERE user_id = ?").all(req.user.id) as { job_id: string }[]) {
+        if (!visible.has(row.job_id)) db.prepare("DELETE FROM music_hidden_downloads WHERE user_id = ? AND job_id = ?").run(req.user.id, row.job_id);
+      }
+    });
+    save();
+    res.json({ cleared: finished.length });
+  } catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
 musicRoutes.get("/library", async (req: any, res) => {
   const rows = db.prepare(`SELECT f.*, s.source_path FROM files f JOIN folders d ON d.id = f.folder_id

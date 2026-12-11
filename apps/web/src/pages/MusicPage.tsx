@@ -74,6 +74,7 @@ export function MusicPage() {
   const imports = useQuery({ queryKey: ["music-imports"], queryFn: () => api<{ id: string; metadata_json: string; status: string; error?: string }[]>("/api/music/imports"), enabled: authed && tab === "settings", refetchInterval: 3000 });
   const jobs = downloads.data?.jobs ?? [];
   const activeJobs = jobs.filter(job => ["queued", "running"].includes(job.status));
+  const finishedJobs = jobs.filter(job => ["done", "failed", "cancelled"].includes(job.status));
   const running = jobs.find(job => job.status === "running");
   const installedCount = mornye.data?.providers.filter(provider => provider.installed).length ?? 0;
   useEffect(() => {
@@ -89,6 +90,13 @@ export function MusicPage() {
       setMessage("Download added to the queue."); setTab("queue"); setInput("");
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not start download"); }
+  }
+  async function clearFinishedDownloads() {
+    try {
+      const result = await api<{ cleared: number }>("/api/music/mornye/downloads/finished", { method: "DELETE" });
+      setMessage(`Cleared ${result.cleared} finished queue ${result.cleared === 1 ? "entry" : "entries"}. Your music files are safe.`);
+      await downloads.refetch();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not clear downloads"); }
   }
   function submitInput() {
     const value = input.trim();
@@ -195,7 +203,7 @@ export function MusicPage() {
         </div>)}
       </div>}
       {tab === "queue" && <div className="music-body min-h-64">
-        <div className="px-5 py-5"><p className="music-eyebrow">DOWNLOADS</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Queue</h1><p className="music-muted mt-1 text-sm">Provider order: Qobuz → Tidal → Deezer.</p></div>
+        <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-5"><div><p className="music-eyebrow">DOWNLOADS</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Queue</h1><p className="music-muted mt-1 text-sm">Provider order: Qobuz → Tidal → Deezer.</p></div><button className={secondary} disabled={!finishedJobs.length} onClick={() => void clearFinishedDownloads()}><Trash2 className="h-4 w-4" />Clear finished</button></div>
         {!jobs.length && <Empty>No downloads queued.</Empty>}
         {jobs.map(job => <div key={job.id} className="music-queue-row flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4"><div className="min-w-0"><strong className="block max-w-xl truncate text-sm">{job.payload?.url ?? job.payload?.items_detail?.[0]?.source ?? job.id}</strong><small className="music-muted">{job.payload?.items_detail?.[0]?.provider ? `${job.payload.items_detail[0].provider} · ` : ""}{job.payload?.completed_items ?? 0}/{job.payload?.items ?? 1} tracks</small>{job.error && <p className="mt-1 text-xs text-red-600">{job.error}</p>}</div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${job.status === "done" ? "music-ok" : job.status === "failed" ? "music-error" : "music-pending"}`}>{job.status}</span></div>)}
       </div>}
