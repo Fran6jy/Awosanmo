@@ -16,6 +16,14 @@ import { DEFAULT_REGISTRY, readRegistry } from "./registry.js";
 import { allowedMusicUrl, mornyeConfigured, mornyeRequest } from "./mornye.js";
 
 export const musicRoutes = Router();
+const STALLED_TRACK_SECONDS = 600;
+async function stopStalledMornyeTracks() {
+  if (!mornyeConfigured()) return;
+  const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string; started_at?: number | null; payload?: { items_detail?: unknown[] } }[] };
+  const stale = (data.jobs ?? []).filter(job => job.status === "running" && job.started_at && job.payload?.items_detail?.length === 1 && Date.now() / 1000 - job.started_at > STALLED_TRACK_SECONDS);
+  await Promise.allSettled(stale.map(job => mornyeRequest(`/api/v1/downloads/${encodeURIComponent(job.id)}/cancel`, "POST")));
+}
+if (mornyeConfigured()) setInterval(() => { void stopStalledMornyeTracks().catch(() => undefined); }, 60_000).unref();
 const incoming = path.resolve(config.dataDir, "music-incoming");
 fs.mkdirSync(incoming, { recursive: true });
 const upload = multer({ dest: incoming, limits: { fileSize: config.maxUploadBytes, files: 1 } });
@@ -115,11 +123,20 @@ musicRoutes.post("/mornye/downloads", async (req: any, res) => {
 musicRoutes.get("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
   try {
-    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string }[] };
+    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string; started_at?: number | null; payload?: { items_detail?: unknown[] } }[] };
+    const stale = (data.jobs ?? []).filter(job => job.status === "running" && job.started_at && job.payload?.items_detail?.length === 1 && Date.now() / 1000 - job.started_at > STALLED_TRACK_SECONDS);
+    await Promise.allSettled(stale.map(job => mornyeRequest(`/api/v1/downloads/${encodeURIComponent(job.id)}/cancel`, "POST")));
     const hidden = new Set((db.prepare("SELECT job_id FROM music_hidden_downloads WHERE user_id = ?").all(req.user.id) as { job_id: string }[]).map(row => row.job_id));
-    res.json({ ...data, jobs: (data.jobs ?? []).filter(job => !hidden.has(job.id)) });
+    res.json({ ...data, jobs: (data.jobs ?? []).filter(job => !hidden.has(job.id)).map(job => ({ ...job, timed_out: stale.some(item => item.id === job.id) })) });
   }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
+});
+musicRoutes.post("/mornye/downloads/:id/cancel", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { id: string; status: string }[] };
+  if (!(data.jobs ?? []).some(job => job.id === req.params.id && ["queued", "running", "paused"].includes(job.status))) return res.sendStatus(409);
+  try { res.json(await mornyeRequest(`/api/v1/downloads/${encodeURIComponent(req.params.id)}/cancel`, "POST")); }
+  catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Could not stop download" }); }
 });
 musicRoutes.delete("/mornye/downloads/finished", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);

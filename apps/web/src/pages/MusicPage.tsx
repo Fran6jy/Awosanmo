@@ -9,7 +9,7 @@ import { API_URL, api, authenticatedFetch, token } from "../lib/api";
 
 type Track = { title: string; artists: string[]; album: string; albumArtist: string; durationMs?: number; isrc?: string; sourceUrl?: string; coverArtUrl?: string };
 type LibraryTrack = { id: string; folderId: string; name: string; title: string; artist: string; album: string; size: number; duration?: number | null; bitDepth: number | null; sampleRate: number | null };
-type Job = { id: string; status: string; error?: string | null; payload?: { url?: string; items?: number; completed_items?: number; items_detail?: { source?: string; provider?: string }[] } };
+type Job = { id: string; status: string; error?: string | null; timed_out?: boolean; payload?: { url?: string; quality?: string; items?: number; completed_items?: number; items_detail?: { source?: string; provider?: string }[] } };
 type Tab = "discover" | "library" | "queue" | "settings";
 type Registry = { extensions: { id: string; display_name: string; category: string }[] };
 const DEFAULT_REGISTRY = "https://raw.githubusercontent.com/mornyeapp/Mornye-Extension/main/registry-python.json";
@@ -97,6 +97,19 @@ export function MusicPage() {
       setMessage(`Cleared ${result.cleared} finished queue ${result.cleared === 1 ? "entry" : "entries"}. Your music files are safe.`);
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not clear downloads"); }
+  }
+  async function stopDownload(job: Job) {
+    try { await api(`/api/music/mornye/downloads/${encodeURIComponent(job.id)}/cancel`, { method: "POST" }); await downloads.refetch(); }
+    catch (error) { setMessage(error instanceof Error ? error.message : "Could not stop download"); }
+  }
+  async function retryCdLossless(job: Job) {
+    const url = job.payload?.url;
+    if (!url) return;
+    try {
+      await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: "LOSSLESS" }) });
+      setMessage("CD Lossless retry added to the queue.");
+      await downloads.refetch();
+    } catch (error) { setMessage(error instanceof Error ? error.message : "Could not retry download"); }
   }
   function submitInput() {
     const value = input.trim();
@@ -205,7 +218,7 @@ export function MusicPage() {
       {tab === "queue" && <div className="music-body min-h-64">
         <div className="flex flex-wrap items-end justify-between gap-3 px-5 py-5"><div><p className="music-eyebrow">DOWNLOADS</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Queue</h1><p className="music-muted mt-1 text-sm">Provider order: Qobuz → Tidal → Deezer.</p></div><button className={secondary} disabled={!finishedJobs.length} onClick={() => void clearFinishedDownloads()}><Trash2 className="h-4 w-4" />Clear finished</button></div>
         {!jobs.length && <Empty>No downloads queued.</Empty>}
-        {jobs.map(job => <div key={job.id} className="music-queue-row flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4"><div className="min-w-0"><strong className="block max-w-xl truncate text-sm">{job.payload?.url ?? job.payload?.items_detail?.[0]?.source ?? job.id}</strong><small className="music-muted">{job.payload?.items_detail?.[0]?.provider ? `${job.payload.items_detail[0].provider} · ` : ""}{job.payload?.completed_items ?? 0}/{job.payload?.items ?? 1} tracks</small>{job.error && <p className="mt-1 text-xs text-red-600">{job.error}</p>}</div><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${job.status === "done" ? "music-ok" : job.status === "failed" ? "music-error" : "music-pending"}`}>{job.status}</span></div>)}
+        {jobs.map(job => <div key={job.id} className="music-queue-row flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4"><div className="min-w-0"><strong className="block max-w-xl truncate text-sm">{job.payload?.url ?? job.payload?.items_detail?.[0]?.source ?? job.id}</strong><small className="music-muted">{job.payload?.items_detail?.[0]?.provider ? `${job.payload.items_detail[0].provider} · ` : ""}{job.payload?.completed_items ?? 0}/{job.payload?.items ?? 1} tracks</small>{job.error && <p className="mt-1 text-xs text-red-600">{job.error}</p>}{job.timed_out && <p className="mt-1 text-xs text-amber-700">Provider took too long. Stopping this download; retry at CD Lossless once it stops.</p>}{job.status === "failed" && <p className="mt-1 text-xs text-amber-700">Provider could not deliver this track. Try CD Lossless or a different link.</p>}{job.status === "cancelled" && <p className="mt-1 text-xs text-amber-700">Download stopped. You can retry at CD Lossless.</p>}</div><div className="flex items-center gap-2"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${job.status === "done" ? "music-ok" : job.status === "failed" ? "music-error" : "music-pending"}`}>{job.timed_out ? "stopping" : job.status}</span>{["queued", "running", "paused"].includes(job.status) && <button className={secondary} onClick={() => void stopDownload(job)}>Stop</button>}{["failed", "cancelled"].includes(job.status) && job.payload?.url && <button className={secondary} onClick={() => void retryCdLossless(job)}>Retry CD Lossless</button>}</div></div>)}
       </div>}
       {tab === "settings" && <div className="music-body space-y-6 px-5 py-5">
         <div><p className="music-eyebrow">CONFIGURATION</p><h1 className="mt-1 text-2xl font-bold tracking-tight">Extensions & Settings</h1><p className="music-muted mt-1 text-sm">Manage the Mornye runtime and import FLAC files you already own.</p></div>

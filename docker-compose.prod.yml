@@ -45,7 +45,10 @@ services:
       retries: 5
       start_period: 90s
   mornye:
-    image: ghcr.io/mornyeapp/mornye-python@sha256:b158e64b084ce52c4320feaaa1df99c7b898d36488b6dfd1550a58c8177535b5
+    build:
+      context: .
+      dockerfile: services/mornye/Dockerfile
+    image: awosanmo-mornye:local
     command: ["--web", "--host", "0.0.0.0", "--port", "8000"]
     restart: unless-stopped
     shm_size: 1gb
