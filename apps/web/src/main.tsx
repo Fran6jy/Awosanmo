@@ -9,6 +9,10 @@ import { Toaster } from "./components/Toast";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { restoreSession } from "./lib/api";
 
+// Paint the user's own wallpaper from the first frame, before any page code loads.
+const cachedWallpaper = localStorage.getItem("awosanmo-wallpaper-cache");
+if (cachedWallpaper && cachedWallpaper !== "none") document.body.style.backgroundImage = `url(${cachedWallpaper})`;
+
 const savedTheme = localStorage.getItem("theme");
 document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dark";
 
