@@ -25,19 +25,24 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
 
   useEffect(() => {
     const close = () => onClose();
+    // Close as soon as the mouse is pressed anywhere outside the menu. Listening in the
+    // capture phase means window drags and controls that stop the click can't keep it open.
+    const onPointerDown = (e: PointerEvent) => { if (!ref.current?.contains(e.target as Node)) onClose(); };
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     // Defer so the opening right-click doesn't immediately close it.
     const id = window.setTimeout(() => {
-      window.addEventListener("click", close);
+      window.addEventListener("pointerdown", onPointerDown, true);
       window.addEventListener("contextmenu", close);
       window.addEventListener("scroll", close, true);
+      window.addEventListener("blur", close);
       window.addEventListener("keydown", onKey);
     }, 0);
     return () => {
       window.clearTimeout(id);
-      window.removeEventListener("click", close);
+      window.removeEventListener("pointerdown", onPointerDown, true);
       window.removeEventListener("contextmenu", close);
       window.removeEventListener("scroll", close, true);
+      window.removeEventListener("blur", close);
       window.removeEventListener("keydown", onKey);
     };
   }, [onClose]);
