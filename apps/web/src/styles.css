@@ -1404,3 +1404,7 @@ body {
   .files-toolbar .finder-filter { width: 40px !important; height: 40px !important; min-height: 0 !important; padding: 0 !important; border-radius: 20px !important; justify-content: center; }
   .finder-selection button[class*="hover:text-rose-300"]:not(:disabled) { color: #ff3b30 !important; border-color: rgba(255,59,48,.35) !important; }
 }
+/* Dark mode: brighter iOS green for "in Library" / "Installed" so it reads on black. */
+:root[data-theme="dark"] .music-extension .text-emerald-700, :root[data-theme="dark"] .music-extension [class*="emerald"], :root[data-theme="dark"] .music-extension small { color: #30d158 !important; }
+:root[data-theme="dark"] .music-queue-row [class*="emerald"], :root[data-theme="dark"] .music-queue-row .is-done { color: #30d158 !important; border-color: rgba(48,209,88,.35) !important; background: rgba(48,209,88,.14) !important; }
+:root[data-theme="dark"] .music-chip.music-ok { color: #30d158 !important; border-color: rgba(48,209,88,.35) !important; background: rgba(48,209,88,.14) !important; }

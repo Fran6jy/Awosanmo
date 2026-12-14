@@ -219,7 +219,7 @@ export function MusicPage() {
         <h1 className="music-title">{tabs.find(item => item.id === tab)?.label}</h1>
         <form className="music-search" onSubmit={event => { event.preventDefault(); submitInput(); }}>
           <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder="Search or paste music link..." aria-label="Search or paste a music URL" /></label>
-          <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res Lossless</option><option value="LOSSLESS">CD Lossless</option></select>
+          <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res</option><option value="LOSSLESS">CD quality</option></select>
           {isUrl(input.trim()) && <button type="submit" className={primary}><Download className="h-4 w-4" />Download</button>}
         </form>
       </div>
