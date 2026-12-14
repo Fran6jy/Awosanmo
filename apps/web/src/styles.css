@@ -1377,3 +1377,4 @@ body {
   :root[data-theme="dark"] .music-settings-card .grid { background: #1c1c1e; }
   .music-extension { border: 0 !important; border-radius: 0 !important; border-bottom: 1px solid rgba(60,60,67,.14) !important; background: transparent !important; box-shadow: none !important; padding: 11px 16px !important; }
 }
+@media (max-width: 1023px) { .finder-selection { display: none !important; } .music-queue-row .music-chip, .music-queue-row [class*="chip"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
