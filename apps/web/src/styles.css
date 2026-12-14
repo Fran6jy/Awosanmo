@@ -1311,3 +1311,4 @@ body {
   .settings-sidebar .ios-signout { display: block !important; width: 100%; height: 46px !important; margin-top: 28px; padding: 0 !important; border-radius: 11px !important; color: #ff3b30 !important; font-size: 16px !important; font-weight: 400; text-align: center; background: #fff !important; }
   .desktop-shortcut > span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
+@media (min-width: 1024px) { .settings-sidebar .ios-signout, .settings-sidebar .ios-chevron { display: none !important; } }
