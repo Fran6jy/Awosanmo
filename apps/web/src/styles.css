@@ -1605,3 +1605,16 @@ body {
   .files-sidebar button.is-drop { background: #2563eb !important; color: #fff; box-shadow: 0 0 0 2px rgba(37,99,235,.35); }
   .files-sidebar button.is-drop svg { color: #fff; }
 }
+/* Desktop dark mode: Music uses the same neutral macOS greys as the other windows, no navy tint. */
+@media (min-width: 1024px) {
+  :root[data-theme="dark"] .app-window .finder-toolbar,
+  :root[data-theme="dark"] .app-window .music-toolbar,
+  :root[data-theme="dark"] .app-window .music-table-head,
+  :root[data-theme="dark"] .app-window .music-now-playing { background: rgba(44,44,48,.96) !important; }
+  :root[data-theme="dark"] .app-window .music-sidebar { background: rgba(40,40,44,.7) !important; border-color: rgba(255,255,255,.08) !important; }
+  :root[data-theme="dark"] .app-window .finder-content, :root[data-theme="dark"] .app-window .music-window { background: #1e1e20 !important; }
+  :root[data-theme="dark"] .app-window .music-muted { color: #98989d; }
+  :root[data-theme="dark"] .app-window .music-sidebar button.is-active { background: #2563eb; color: #fff; }
+}
+/* Quality badges: soft amber in dark mode instead of a bright yellow pill. */
+:root[data-theme="dark"] .music-quality { color: #ffd60a; border-color: rgba(255,214,10,.3); background: rgba(255,214,10,.12); }
