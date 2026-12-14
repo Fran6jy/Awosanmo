@@ -1228,3 +1228,78 @@ body {
 .settings-pane .appearance-preview { width: 176px; height: 110px; border-radius: 10px; }
 .settings-pane .appearance-preview svg { display: none; }
 .settings-embedded h2 { font-size: 15px !important; }
+
+/* ===================== iOS layer (phones and tablets) ===================== */
+.ios-tabbar, .ios-back, .ios-chevron, .ios-signout, .settings-title-mobile { display: none; }
+@media (min-width: 1024px) { .ios-only { display: none !important; } }
+
+@media (max-width: 1023px) {
+  /* Tab bar */
+  .ios-tabbar { position: fixed; inset: auto 0 0; z-index: 40; display: flex; justify-content: space-around; padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: .5px solid rgba(0,0,0,.18); background: rgba(249,249,251,.82); backdrop-filter: blur(24px) saturate(180%); }
+  .ios-tabbar a { display: flex; min-width: 64px; flex-direction: column; align-items: center; gap: 2px; color: #8a8a8e; font-size: 10px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+  .ios-tabbar a.is-active { color: #2563eb; }
+  :root[data-theme="dark"] .ios-tabbar { border-color: rgba(255,255,255,.15); background: rgba(22,22,24,.82); }
+
+  /* Apps open full screen like iOS, on the system grouped background, with large titles. */
+  .finder-window, .music-window, .settings-window { min-height: 100dvh; max-height: none !important; margin: -12px -12px 0 !important; padding-bottom: calc(76px + env(safe-area-inset-bottom)); border: 0 !important; border-radius: 0 !important; background: #f2f2f7 !important; box-shadow: none !important; backdrop-filter: none !important; animation: ios-push .28s cubic-bezier(.2,.8,.2,1) both; }
+  :root[data-theme="dark"] .finder-window, :root[data-theme="dark"] .music-window, :root[data-theme="dark"] .settings-window { background: #000 !important; }
+  @keyframes ios-push { from { opacity: 0; transform: translateX(18px); } }
+  .finder-titlebar { display: flex !important; min-height: 0 !important; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 6px; padding: calc(12px + env(safe-area-inset-top)) 16px 6px !important; border: 0 !important; background: transparent !important; }
+  .finder-titlebar .window-controls { display: none !important; }
+  .finder-titlebar > strong { order: 2; width: 100%; font-size: 32px !important; font-weight: 800; line-height: 1.1; letter-spacing: -.02em !important; text-align: left; }
+  .finder-titlebar > span:empty { display: none; }
+  .music-body, .settings-pane, .settings-sidebar { overflow: visible !important; }
+  .music-layout, .settings-layout { display: block !important; }
+  .finder-toolbar, .music-toolbar { border: 0 !important; background: transparent !important; }
+
+  /* Music: views become an iOS segmented control. */
+  .music-sidebar { display: flex !important; flex-direction: row !important; margin: 4px 16px 6px; padding: 2px !important; gap: 0 !important; border: 0 !important; border-radius: 9px; background: rgba(118,118,128,.12) !important; }
+  .music-sidebar-label, .music-sidebar svg, .music-count.is-quiet { display: none !important; }
+  .music-sidebar button { height: 30px !important; flex: 1 !important; justify-content: center; padding: 0 4px !important; border-radius: 7px !important; color: #111 !important; font-size: 13px !important; font-weight: 600 !important; }
+  .music-sidebar button > span.flex-1 { flex: none; text-align: center; }
+  .music-sidebar button.is-active { background: #fff !important; box-shadow: 0 3px 8px rgba(0,0,0,.12), 0 0 0 .5px rgba(0,0,0,.04); }
+  .music-sidebar .music-count { margin-left: 4px; min-width: 16px; padding: 0 4px; font-size: 10px; }
+  :root[data-theme="dark"] .music-sidebar button { color: #fff !important; }
+  :root[data-theme="dark"] .music-sidebar button.is-active { background: #636366 !important; }
+  .music-row, .music-queue-row { margin: 0 16px; padding-inline: 12px !important; background: #fff; }
+  .music-table-head { display: none !important; }
+  :root[data-theme="dark"] .music-row, :root[data-theme="dark"] .music-queue-row { background: #1c1c1e; }
+  .music-row-actions { opacity: 1 !important; }
+
+  /* Settings: a grouped list that drills into each section, with a back button. */
+  .settings-title-desktop { display: none; }
+  .settings-title-mobile { display: inline; }
+  .ios-back { order: 1; display: inline-flex; color: #2563eb; font-size: 17px; }
+  .ios-back[hidden] { display: none; }
+  .settings-sidebar { margin: 8px 16px 0; padding: 0 !important; flex-direction: column !important; border: 0 !important; background: none !important; }
+  .settings-sidebar button:not(.ios-signout) { height: 46px !important; flex: none !important; border-radius: 0 !important; padding: 0 14px !important; color: #000 !important; font-size: 16px !important; background: #fff !important; }
+  .settings-sidebar button:not(.ios-signout) + button:not(.ios-signout) { box-shadow: inset 46px .5px 0 -46px rgba(60,60,67,.29); }
+  .settings-sidebar button:first-child { border-radius: 11px 11px 0 0 !important; }
+  .settings-sidebar button:nth-last-child(2) { border-radius: 0 0 11px 11px !important; }
+  .settings-glyph { width: 29px; height: 29px; border-radius: 7px; }
+  .ios-chevron { display: block; color: #c4c4c7; }
+  .ios-signout { display: block; height: 46px; margin-top: 28px; border-radius: 11px; color: #ff3b30; font-size: 16px; background: #fff; }
+  :root[data-theme="dark"] .settings-sidebar button:not(.ios-signout), :root[data-theme="dark"] .ios-signout { color: #fff !important; background: #1c1c1e !important; }
+  :root[data-theme="dark"] .ios-signout { color: #ff453a !important; }
+  .settings-layout .settings-pane { display: none; }
+  .settings-layout.is-drilled .settings-pane { display: flex; padding: 12px 16px 24px !important; }
+  .settings-layout.is-drilled .settings-sidebar { display: none !important; }
+  .settings-card, .settings-usage, .settings-embedded > section, .settings-pane .appearance-settings { border: 0 !important; border-radius: 11px !important; background: #fff !important; }
+  :root[data-theme="dark"] .settings-card, :root[data-theme="dark"] .settings-usage, :root[data-theme="dark"] .settings-embedded > section, :root[data-theme="dark"] .settings-pane .appearance-settings { background: #1c1c1e !important; }
+  .settings-group h2 { text-transform: uppercase; font-size: 12px; font-weight: 400; color: #6d6d72; margin-left: 16px; }
+  .settings-row { min-height: 44px; font-size: 16px; }
+
+  /* Home screen: app icons in a grid, storage as a widget. */
+  .desktop-stage { min-height: auto !important; padding: 8px 8px 120px !important; }
+  .desktop-utilities .storage-quota { border: 0 !important; border-radius: 22px !important; padding: 14px 16px !important; background: rgba(255,255,255,.72) !important; backdrop-filter: blur(24px) saturate(180%); box-shadow: 0 10px 30px -14px rgba(0,0,0,.45); }
+  .desktop-shortcuts { position: static !important; transform: none !important; display: grid !important; grid-template-columns: repeat(4, 1fr) !important; gap: 22px 10px !important; margin: 18px 4px 22px; }
+  .desktop-shortcut { gap: 6px !important; font-size: 11px !important; font-weight: 500; }
+  .shortcut-icon { width: 60px !important; height: 60px !important; border-radius: 14px !important; box-shadow: 0 6px 14px -8px rgba(0,0,0,.6) !important; }
+  .shortcut-icon::before { display: none !important; }
+  .shortcut-music { background: linear-gradient(160deg, #ff6b81, #fa2d48) !important; }
+  .desktop-command { position: relative !important; inset: auto !important; transform: none !important; width: 100% !important; margin: 0 !important; }
+  .spotlight { height: 46px; border-radius: 12px; }
+  .spotlight input { font-size: 16px; }
+  .desktop-status { display: none !important; }
+}
+@media (max-width: 1023px) { .desktop-utilities > :first-child { width: 100% !important; flex: 1; } }

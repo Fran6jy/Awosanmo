@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Files, HardDrive, LayoutGrid, LogOut, Music2, Search, Server, Upload, X } from "lucide-react";
+import { Files, HardDrive, LayoutGrid, Music2, Search, Server, Settings, Upload, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
@@ -253,24 +253,28 @@ function MenuBar() {
   );
 }
 
+const TABS: { icon: typeof Files; href: string; label: string }[] = [
+  { icon: LayoutGrid, href: "/", label: "Home" },
+  { icon: Files, href: "/files", label: "Files" },
+  { icon: Music2, href: "/music", label: "Music" },
+  { icon: Settings, href: "/system", label: "Settings" },
+];
+
+/** iOS-style tab bar for phones and tablets. Sign-out lives in Settings, as on iOS. */
 function MobileNav() {
   const { pathname } = useLocation();
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 flex items-stretch justify-around border-t border-white/10 bg-panel/95 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl lg:hidden">
-      {NAV.map(({ icon: Icon, href, label }) => {
+    <nav className="ios-tabbar lg:hidden" aria-label="Apps">
+      {TABS.map(({ icon: Icon, href, label }) => {
         const active = isActive(href);
         return (
-          <Link key={href} to={href} className={`flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium transition ${active ? "text-accent2" : "text-slate-400"}`}>
-            <Icon className="h-5 w-5" />
-            {label}
+          <Link key={href} to={href} aria-current={active ? "page" : undefined} className={active ? "is-active" : ""}>
+            <Icon className="h-6 w-6" strokeWidth={active ? 2.3 : 1.8} />
+            <span>{label}</span>
           </Link>
         );
       })}
-      <button onClick={() => logout()} className="flex min-h-[60px] flex-1 flex-col items-center justify-center gap-1 text-[11px] font-medium text-slate-400 transition active:text-rose-400" aria-label="Log out">
-        <LogOut className="h-5 w-5" />
-        Log out
-      </button>
     </nav>
   );
 }

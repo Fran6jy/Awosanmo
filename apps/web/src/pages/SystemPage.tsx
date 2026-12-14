@@ -1,11 +1,11 @@
 import { Navigate } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Check, Copy, HardDrive, Image, KeyRound, Radio, RotateCcw, Server, Smartphone, Upload } from "lucide-react";
+import { Check, ChevronRight, Copy, HardDrive, Image, KeyRound, Radio, RotateCcw, Server, Smartphone, Upload } from "lucide-react";
 import { ThemeToggle } from "../components/ThemeToggle";
 import { Shell, useWallpaper } from "../components/Shell";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
-import { api, authenticatedFetch, token } from "../lib/api";
+import { api, authenticatedFetch, logout, token } from "../lib/api";
 import { formatBytes, formatEta } from "../lib/format";
 import { pushToast } from "../components/Toast";
 
@@ -41,6 +41,8 @@ export function SystemPage() {
   });
   const data = status.data;
   const [section, setSection] = useState<Section>("appearance");
+  // On phones the section list and the section pane are separate screens, as in iOS Settings.
+  const [drilled, setDrilled] = useState(false);
 
   if (!authed) return <Navigate to="/login" replace />;
 
@@ -52,22 +54,25 @@ export function SystemPage() {
     { id: "about", label: "About this Server", icon: Server, tint: "#5e5ce6" },
   ];
   const current = sections.find((item) => item.id === section)!;
+  const open = (id: Section) => { setSection(id); setDrilled(true); };
 
   return (
     <Shell>
       <section className="settings-window glass">
         <div className="finder-titlebar settings-titlebar">
           <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
-          <strong className="text-sm">{current.label}</strong>
+          <button type="button" className="ios-back" onClick={() => setDrilled(false)} hidden={!drilled}>‹ Settings</button>
+          <strong className="text-sm"><span className="settings-title-desktop">{current.label}</span><span className="settings-title-mobile">{drilled ? current.label : "Settings"}</span></strong>
           <span />
         </div>
-        <div className="settings-layout">
+        <div className={`settings-layout ${drilled ? "is-drilled" : ""}`}>
           <nav className="settings-sidebar" aria-label="Settings sections">
             {sections.map(({ id, label, icon: Icon, tint }) => (
-              <button key={id} type="button" onClick={() => setSection(id)} aria-current={section === id ? "page" : undefined} className={section === id ? "is-active" : ""}>
-                <span className="settings-glyph" style={{ background: tint }}><Icon className="h-3.5 w-3.5" /></span>{label}
+              <button key={id} type="button" onClick={() => open(id)} aria-current={section === id ? "page" : undefined} className={section === id ? "is-active" : ""}>
+                <span className="settings-glyph" style={{ background: tint }}><Icon className="h-3.5 w-3.5" /></span><span className="flex-1">{label}</span><ChevronRight className="ios-chevron h-4 w-4" />
               </button>
             ))}
+            <button type="button" className="ios-signout" onClick={() => void logout()}>Log Out</button>
           </nav>
           <div className="settings-pane">
             {section === "appearance" && <>

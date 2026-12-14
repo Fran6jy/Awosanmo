@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Files, FolderUp, Pause, Play, Plus, RefreshCw, Server, Trash2, Upload } from "lucide-react";
+import { Download, Files, FolderUp, Music2, Pause, Play, Plus, RefreshCw, Server, Trash2, Upload } from "lucide-react";
 import { addByUrl, api, token, uploadFile, uploadTorrentFile } from "../lib/api";
 import { readClipboardMagnet } from "../lib/clipboard";
 import { pushToast } from "../components/Toast";
@@ -173,6 +173,9 @@ export function Dashboard() {
           <button type="button" onClick={() => folderInput.current?.click()} disabled={uploadPct !== null} className="desktop-shortcut">
             <span className="shortcut-icon shortcut-upload"><FolderUp /></span><span>{uploadPct === null ? "Upload folder" : `${uploadPct}%`}</span>
           </button>
+          <Link to="/music" className="desktop-shortcut ios-only">
+            <span className="shortcut-icon shortcut-music"><Music2 /></span><span>Music</span>
+          </Link>
           <Link to="/system" className="desktop-shortcut">
             <span className="shortcut-icon shortcut-system"><Server /></span><span>System</span>
           </Link>
