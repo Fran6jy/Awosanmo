@@ -1695,3 +1695,4 @@ body {
   :root[data-theme="dark"] .files-upload-pop button.has-sep::before { background: rgba(255,255,255,.12); }
   .files-check { display: inline-block; width: 12px; font-size: 12px; text-align: center; }
 }
+.files-toolbar > .finder-titlebar { align-items: center !important; }
