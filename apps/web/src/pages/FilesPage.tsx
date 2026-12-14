@@ -57,6 +57,7 @@ export function FilesPage() {
   const [view, setView] = useState<"list" | "grid">(() => (localStorage.getItem("awosanmo-files-view") === "grid" ? "grid" : "list"));
   useEffect(() => { localStorage.setItem("awosanmo-files-view", view); }, [view]);
   const [uploadMenu, setUploadMenu] = useState(false);
+  const [filterMenu, setFilterMenu] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const lastClicked = useRef<string | null>(null);
   const rootFolders = useQuery({ queryKey: ["folders", "root"], queryFn: () => api<FolderList>("/api/folders?parent=root"), enabled: authed });
@@ -372,11 +373,22 @@ export function FilesPage() {
             {!searching && breadcrumb.map((f) => <span key={f.id}><ChevronRight /><button onClick={() => setFolderId(f.id)}>{f.name}</button></span>)}
           </nav>
           <div className="files-desktop-tools" role="toolbar" aria-label="File actions">
-            <label className="files-tool files-tool-filter" title="Show only one type of file"><Filter /><select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Show only one type of file"><option value="all">All types</option><option value="video">Videos</option><option value="audio">Audio</option><option value="image">Images</option><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="text">Text</option></select>{filter !== "all" ? <span className="files-tool-badge" /> : null}</label>
+            <div className="files-upload-menu">
+              <button type="button" className="files-tool" aria-haspopup="menu" aria-expanded={filterMenu} title="Show only one type of file" aria-label="Show only one type of file" onClick={() => { setUploadMenu(false); setFilterMenu((o) => !o); }}><Filter />{filter !== "all" ? <span className="files-tool-badge" /> : null}</button>
+              {filterMenu ? (
+                <div className="files-upload-pop is-left" role="menu" onMouseLeave={() => setFilterMenu(false)}>
+                  {([["all", "All types"], ["video", "Videos"], ["audio", "Audio"], ["image", "Images"], ["pdf", "PDF"], ["epub", "EPUB"], ["text", "Text"]] as const).map(([value, label], i) => (
+                    <button key={value} type="button" role="menuitemradio" aria-checked={filter === value} className={i === 1 ? "has-sep" : ""} onClick={() => { setFilter(value); setFilterMenu(false); }}>
+                      <span className="files-check">{filter === value ? "✓" : ""}</span>{label}
+                    </button>
+                  ))}
+                </div>
+              ) : null}
+            </div>
             <button type="button" className="files-tool" title="New folder" aria-label="New folder" disabled={searching} onClick={() => { const n = prompt("New folder name"); if (n?.trim()) createFolder.mutate(n.trim()); }}><FolderPlus /></button>
             {clipboard ? <button type="button" className="files-tool" title="Paste here" aria-label="Paste here" onClick={pasteClipboard}><ClipboardPaste /></button> : null}
             <div className="files-upload-menu">
-              <button type="button" className="files-tool is-primary" aria-haspopup="menu" aria-expanded={uploadMenu} disabled={uploadPct !== null} title="Upload" onClick={() => setUploadMenu((o) => !o)}><Upload /><span>{uploadPct === null ? "Upload" : `${uploadPct}%`}</span><ChevronDown /></button>
+              <button type="button" className="files-tool is-primary" aria-haspopup="menu" aria-expanded={uploadMenu} disabled={uploadPct !== null} title="Upload" onClick={() => { setFilterMenu(false); setUploadMenu((o) => !o); }}><Upload /><span>{uploadPct === null ? "Upload" : `${uploadPct}%`}</span><ChevronDown /></button>
               {uploadMenu ? (
                 <div className="files-upload-pop" role="menu" onMouseLeave={() => setUploadMenu(false)}>
                   <button type="button" role="menuitem" onClick={() => { setUploadMenu(false); fileInput.current?.click(); }}><Upload /> Files…</button>

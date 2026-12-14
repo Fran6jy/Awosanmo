@@ -1688,3 +1688,10 @@ body {
   :root[data-theme="dark"] .ctx-sep { background: rgba(255,255,255,.12) !important; }
 }
 @media (min-width: 1024px) { .ctx-menu { width: max-content !important; max-width: 280px; } }
+@media (min-width: 1024px) {
+  .files-upload-pop.is-left { left: 0; right: auto; min-width: 140px; }
+  .files-upload-pop button.has-sep { margin-top: 5px; position: relative; }
+  .files-upload-pop button.has-sep::before { content: ""; position: absolute; left: 4px; right: 4px; top: -3px; height: 1px; background: rgba(0,0,0,.1); }
+  :root[data-theme="dark"] .files-upload-pop button.has-sep::before { background: rgba(255,255,255,.12); }
+  .files-check { display: inline-block; width: 12px; font-size: 12px; text-align: center; }
+}
