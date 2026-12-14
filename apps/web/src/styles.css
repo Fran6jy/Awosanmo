@@ -1440,3 +1440,24 @@ body {
   .window-closing main { transition: opacity .16s ease, transform .16s ease; opacity: 0; transform: scale(.97); }
   .window-minimizing main { transition: transform .38s cubic-bezier(.5,0,.75,0), opacity .38s ease-in; transform-origin: 50% 100%; transform: translateY(42vh) scale(.08, .04); opacity: .2; }
 }
+/* Draggable, resizable windows (desktop). The <main> element is the window frame. */
+.win-resize { display: none; }
+@media (min-width: 1024px) {
+  html:not(.windows-zoomed) .os-window-frame { position: relative; padding: 0 !important; margin-top: 48px; margin-bottom: 112px; width: calc(100% - 48px); max-width: 1600px; transform: translate(var(--win-x, 0px), var(--win-y, 0px)); }
+  html:not(.windows-zoomed) .os-window-system { max-width: 980px; }
+  html:not(.windows-zoomed) .os-window-frame.win-sized { width: var(--win-w, calc(100% - 48px)); max-width: none; height: var(--win-h, auto); display: flex; flex-direction: column; }
+  .os-window-frame.win-sized > .music-window, .os-window-frame.win-sized > .settings-window, .os-window-frame.win-sized > section, .os-window-frame.win-sized > div:not(.win-resize) { max-width: none !important; width: 100% !important; }
+  .os-window-frame.win-sized > .music-window, .os-window-frame.win-sized > .settings-window { flex: 1; height: 100% !important; max-height: none !important; min-height: 0 !important; margin: 0 !important; }
+  .os-window-frame.win-sized > .finder-content { flex: 1; min-height: 0; overflow: auto; }
+  html:not(.windows-zoomed) .win-resize { display: block; position: absolute; z-index: 40; }
+  .win-resize-n, .win-resize-s { left: 10px; right: 10px; height: 8px; cursor: ns-resize; }
+  .win-resize-e, .win-resize-w { top: 10px; bottom: 10px; width: 8px; cursor: ew-resize; }
+  .win-resize-n { top: -4px; } .win-resize-s { bottom: -4px; } .win-resize-e { right: -4px; } .win-resize-w { left: -4px; }
+  .win-resize-ne, .win-resize-nw, .win-resize-se, .win-resize-sw { width: 14px; height: 14px; }
+  .win-resize-ne { top: -5px; right: -5px; cursor: nesw-resize; } .win-resize-sw { bottom: -5px; left: -5px; cursor: nesw-resize; }
+  .win-resize-nw { top: -5px; left: -5px; cursor: nwse-resize; } .win-resize-se { bottom: -5px; right: -5px; cursor: nwse-resize; }
+  html:not(.windows-zoomed) .os-window-frame .finder-titlebar { cursor: default; user-select: none; }
+  .window-dragging, .window-dragging * { user-select: none !important; cursor: default !important; }
+  .window-resizing, .window-resizing * { user-select: none !important; }
+  .window-dragging .os-window-frame { filter: drop-shadow(0 30px 40px rgba(0,0,0,.25)); }
+}

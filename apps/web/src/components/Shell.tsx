@@ -4,7 +4,7 @@ import { Files, HardDrive, LayoutGrid, Music2, Search, Server, Upload, X } from 
 import { Logo } from "./Logo";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { AnimatePresence, motion } from "framer-motion";
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommandPalette } from "./CommandPalette";
@@ -203,6 +203,86 @@ export function WindowControls() {
   );
 }
 
+
+/**
+ * macOS window behaviour on desktop: drag a window by its title bar, resize it from its edges and
+ * corners, double-click the title bar to zoom. Position and size are remembered per app.
+ */
+type Frame = { x: number; y: number; w?: number; h?: number };
+function useWindowFrame(key: string | null) {
+  const ref = useRef<HTMLElement>(null);
+  const storageKey = key ? `awosanmo-window-${key}` : null;
+  const [frame, setFrame] = useState<Frame>(() => {
+    try { return (storageKey && JSON.parse(localStorage.getItem(storageKey) ?? "null")) || { x: 0, y: 0 }; } catch { return { x: 0, y: 0 }; }
+  });
+  useEffect(() => {
+    try { setFrame((storageKey && JSON.parse(localStorage.getItem(storageKey) ?? "null")) || { x: 0, y: 0 }); } catch { setFrame({ x: 0, y: 0 }); }
+  }, [storageKey]);
+  const save = (next: Frame) => { setFrame(next); if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next)); };
+  const desktop = () => window.matchMedia("(min-width: 1024px)").matches && !document.documentElement.classList.contains("windows-zoomed");
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || !storageKey) return;
+    const onDown = (event: PointerEvent) => {
+      if (event.button !== 0 || !desktop()) return;
+      const target = event.target as HTMLElement;
+      const handle = target.closest<HTMLElement>("[data-resize]");
+      const bar = !handle && target.closest(".finder-titlebar") && !target.closest("button,a,input,select,textarea,form,[role=tab]");
+      if (!handle && !bar) return;
+      event.preventDefault();
+      const start = { px: event.clientX, py: event.clientY, ...frame };
+      const rect = el.getBoundingClientRect();
+      const baseW = frame.w ?? rect.width, baseH = frame.h ?? rect.height;
+      const dir = handle?.dataset.resize ?? "";
+      let next: Frame = frame;
+      document.documentElement.classList.add(handle ? "window-resizing" : "window-dragging");
+      const onMove = (move: PointerEvent) => {
+        const dx = move.clientX - start.px, dy = move.clientY - start.py;
+        if (!handle) {
+          // Keep the title bar on screen, below the menu bar.
+          const y = Math.max(start.y + dy, -rect.top + 34);
+          next = { ...frame, x: start.x + dx, y: Math.min(y, start.y + window.innerHeight - rect.top - 60) };
+        } else {
+          let { x, y } = start; let w = baseW, h = baseH;
+          if (dir.includes("e")) w = baseW + dx;
+          if (dir.includes("s")) h = baseH + dy;
+          if (dir.includes("w")) w = baseW - dx;
+          if (dir.includes("n")) h = baseH - dy;
+          w = Math.max(520, Math.min(w, window.innerWidth - 24));
+          h = Math.max(360, Math.min(h, window.innerHeight - 60));
+          // main is centred, so widening by d moves each edge by d/2: shift to keep the far edge put.
+          if (dir.includes("e")) x = start.x + (w - baseW) / 2;
+          if (dir.includes("w")) x = start.x - (w - baseW) / 2;
+          if (dir.includes("n")) y = start.y - (h - baseH);
+          next = { x, y, w, h };
+        }
+        setFrame(next);
+      };
+      const onUp = () => {
+        document.documentElement.classList.remove("window-resizing", "window-dragging");
+        window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
+        save(next);
+      };
+      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
+    };
+    const onDouble = (event: MouseEvent) => {
+      const target = event.target as HTMLElement;
+      if (!target.closest(".finder-titlebar") || target.closest("button,a,input,select,textarea,form")) return;
+      const on = document.documentElement.classList.toggle("windows-zoomed");
+      localStorage.setItem("awosanmo-window-zoom", on ? "1" : "0");
+    };
+    el.addEventListener("pointerdown", onDown); el.addEventListener("dblclick", onDouble);
+    return () => { el.removeEventListener("pointerdown", onDown); el.removeEventListener("dblclick", onDouble); };
+  });
+
+  const sized = Boolean(frame.w || frame.h);
+  const style = storageKey ? ({ "--win-x": `${frame.x}px`, "--win-y": `${frame.y}px`, ...(frame.w ? { "--win-w": `${frame.w}px` } : {}), ...(frame.h ? { "--win-h": `${frame.h}px` } : {}) } as CSSProperties) : undefined;
+  return { ref, style, sized };
+}
+
+const RESIZE_HANDLES = ["n", "e", "s", "w", "ne", "nw", "se", "sw"];
+
 type MenuEntry = { label: string; shortcut?: string; onSelect: () => void } | "divider";
 function MenuBarMenu({ label, bold, entries }: { label: ReactNode; bold?: boolean; entries: MenuEntry[] }) {
   const [open, setOpen] = useState(false);
@@ -340,6 +420,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   const home = pathname === "/";
   const files = pathname.startsWith("/files") || pathname.startsWith("/music") || pathname.startsWith("/system");
+  const windowFrame = useWindowFrame(files ? pathname.split("/")[1] : null);
   const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Awosanmo";
   const [wallpaper, setWallpaper] = useState<string | null | undefined>(cachedWallpaper);
   const refreshWallpaper = useCallback(async () => {
@@ -363,7 +444,8 @@ export function Shell({ children }: { children: ReactNode }) {
       <DesktopDock />
       <MobileNav />
       <TorrentFilePickerHost />
-      <main className={`min-w-0 px-3 pb-24 pt-3 sm:px-4 lg:mx-auto lg:max-w-[1600px] lg:px-6 lg:pb-28 lg:pt-12 ${home ? "desktop-main" : ""}`}>
+      <main ref={windowFrame.ref} style={windowFrame.style} className={`min-w-0 px-3 pb-24 pt-3 sm:px-4 lg:mx-auto lg:max-w-[1600px] lg:px-6 lg:pb-28 lg:pt-12 ${home ? "desktop-main" : ""} ${files ? `os-window-frame os-window-${pathname.split("/")[1]}` : ""} ${windowFrame.sized ? "win-sized" : ""}`}>
+        {files && RESIZE_HANDLES.map(dir => <span key={dir} data-resize={dir} className={`win-resize win-resize-${dir}`} aria-hidden="true" />)}
         {home ? (
           <header className="desktop-utilities">
             <StorageQuota />
