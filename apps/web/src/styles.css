@@ -1490,3 +1490,18 @@ body {
   .app-focused .desktop-stage, .app-focused .desktop-utilities { display: none !important; }
   .app-window { animation: ios-push .28s cubic-bezier(.2,.8,.2,1) both; }
 }
+@media (min-width: 1024px) {
+  /* Stacked windows must be solid, like macOS: a light frost only at the edges, never see-through. */
+  .app-window { background: #f5f5f7; overflow: hidden; }
+  :root[data-theme="dark"] .app-window { background: #1f1f22; }
+  .app-window > section, .app-window > .music-window, .app-window > .settings-window { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+  .app-window > .finder-window { background: rgba(236,236,240,.96) !important; }
+  .app-window > .finder-content { background: #fbfbfd !important; }
+  :root[data-theme="dark"] .app-window > .finder-window { background: rgba(44,44,48,.96) !important; }
+  :root[data-theme="dark"] .app-window > .finder-content { background: #1f1f22 !important; }
+  .app-window .music-window, .app-window .settings-window { background-color: #f5f5f7 !important; }
+  :root[data-theme="dark"] .app-window .music-window, :root[data-theme="dark"] .app-window .settings-window { background-color: #1f1f22 !important; }
+  /* Desktop widgets sit on the desktop, under every window. */
+  .window-layer { z-index: 30; }
+  .desktop-utilities, .desktop-status, .desktop-command, .desktop-shortcuts { z-index: 5 !important; }
+}
