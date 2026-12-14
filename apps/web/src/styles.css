@@ -1348,3 +1348,32 @@ body {
 }
 .ios-tab-glyph { width: 26px; height: 26px; }
 @media (max-width: 1023px) { .ios-tabbar a:not(.is-active) { color: #8e8e93; } :root[data-theme="dark"] .ios-tabbar a:not(.is-active) { color: #8d8d93; } }
+/* Phone pass on Files and Music. */
+@media (max-width: 1023px) {
+  /* Files: no wallpaper gaps; iOS inset-grouped list. */
+  .finder-selection { margin: 0 -12px !important; width: calc(100% + 24px); border: 0 !important; border-radius: 0 !important; background: #f2f2f7 !important; box-shadow: none !important; backdrop-filter: none !important; color: #1c1c1e; }
+  :root[data-theme="dark"] .finder-selection { background: #000 !important; color: #f2f2f7; }
+  .finder-content > .divide-y { margin: 6px 16px 0; border-radius: 12px; overflow: hidden; background: #fff; }
+  :root[data-theme="dark"] .finder-content > .divide-y { background: #1c1c1e; }
+  .finder-content > .divide-y > * { border-color: rgba(60,60,67,.14) !important; }
+  .files-folder-row { grid-template-columns: minmax(0,1fr) auto !important; padding: 10px 14px !important; }
+  .files-folder-row > span:first-child { display: none; }
+  .files-folder-row::after { content: "›"; color: #c4c4c7; font-size: 22px; line-height: 1; }
+  .files-file-row { padding: 10px 14px !important; }
+  .files-file-row > input[type="checkbox"] { display: none; }
+  .finder-selection input[type="checkbox"] { display: none; }
+  /* Files toolbar: tidy row of round iOS buttons. */
+  .files-toolbar .mobile-tool { min-height: 40px !important; height: 40px; width: 40px; border-radius: 20px !important; }
+  /* Music: room for the artist; quality badge moves under it. */
+  .music-row small.music-muted { flex-wrap: wrap; row-gap: 3px; }
+  .music-row small.music-muted > .truncate { flex: 1 0 100%; }
+  .music-search select { max-width: 116px; font-size: 13px; }
+  .music-queue-row { flex-wrap: nowrap !important; padding: 12px 14px !important; }
+  .music-queue-row > :nth-child(2) { flex: 1; min-width: 0; }
+  .music-queue-row .truncate, .music-queue-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  /* Music settings: one grouped list instead of cards inside a card. */
+  .music-settings-card { padding: 0 !important; border: 0 !important; background: transparent !important; box-shadow: none !important; }
+  .music-settings-card .grid { gap: 0 !important; border-radius: 12px; overflow: hidden; background: #fff; }
+  :root[data-theme="dark"] .music-settings-card .grid { background: #1c1c1e; }
+  .music-extension { border: 0 !important; border-radius: 0 !important; border-bottom: 1px solid rgba(60,60,67,.14) !important; background: transparent !important; box-shadow: none !important; padding: 11px 16px !important; }
+}

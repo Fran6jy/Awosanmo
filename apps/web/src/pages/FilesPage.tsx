@@ -3,7 +3,7 @@ import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ChevronRight, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { Shell } from "../components/Shell";
-import { API_URL, addByUrl, api, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
+import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
 import { pushToast } from "../components/Toast";
 import { requestTorrentFileSelection } from "../components/TorrentFilePicker";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
@@ -436,7 +436,7 @@ export function FilesPage() {
               onDragOver={(e) => allowFolderDrop(e, f.id)}
               onDragLeave={() => setDropFolder((cur) => (cur === f.id ? null : cur))}
               onDrop={(e) => onFolderDrop(e, f.id)}
-              className={`grid min-w-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition md:grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] ${dropFolder === f.id ? "bg-accent/25 ring-2 ring-inset ring-accent" : dragging ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : "hover:bg-white/5"}`}
+              className={`files-folder-row grid min-w-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition md:grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] ${dropFolder === f.id ? "bg-accent/25 ring-2 ring-inset ring-accent" : dragging ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : "hover:bg-white/5"}`}
             >
               <span />
               <button onClick={() => setFolderId(f.id)} className="flex min-w-0 items-center gap-3 text-left">
@@ -450,7 +450,7 @@ export function FilesPage() {
           ))}
           {/* Files */}
           {rows.map((file) => (
-            <article key={file.id} draggable onDragStart={(e) => onFileDragStart(e, file)} onDragEnd={onFileDragEnd} onContextMenu={(e) => openFileMenu(e, file)} onPointerDown={(e) => beginLongPress(e, () => openFileMenu({ preventDefault() {}, clientX: e.clientX, clientY: e.clientY } as React.MouseEvent, file))} onPointerUp={cancelLongPress} onPointerCancel={cancelLongPress} onPointerMove={cancelLongPress} className={`flex min-w-0 cursor-grab items-center gap-3 px-3 py-3 transition active:cursor-grabbing sm:px-4 md:grid md:grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] md:items-center ${selected.has(file.id) ? "bg-accent/10" : "hover:bg-white/5"}`}>
+            <article key={file.id} draggable onDragStart={(e) => onFileDragStart(e, file)} onDragEnd={onFileDragEnd} onContextMenu={(e) => openFileMenu(e, file)} onPointerDown={(e) => beginLongPress(e, () => openFileMenu({ preventDefault() {}, clientX: e.clientX, clientY: e.clientY } as React.MouseEvent, file))} onPointerUp={cancelLongPress} onPointerCancel={cancelLongPress} onPointerMove={cancelLongPress} className={`files-file-row flex min-w-0 cursor-grab items-center gap-3 px-3 py-3 transition active:cursor-grabbing sm:px-4 md:grid md:grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] md:items-center ${selected.has(file.id) ? "bg-accent/10" : "hover:bg-white/5"}`}>
               <input type="checkbox" checked={selected.has(file.id)} onChange={() => toggle(file.id)} className="h-4 w-4 shrink-0 self-center accent-emerald-400" aria-label={`Select ${file.name}`} />
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <FileThumb file={file} />
@@ -544,18 +544,30 @@ function FileGlyph({ file }: { file: FileRow }) {
 
 function FileThumb({ file }: { file: FileRow }) {
   const [failed, setFailed] = useState(false);
-  const canThumb = !failed && (file.thumbnail_path || previewKind(file) === "image");
+  const isFlac = /\.flac$/i.test(file.name);
+  const [cover, setCover] = useState<string | null>(null);
+  const canThumb = !failed && !isFlac && (file.thumbnail_path || previewKind(file) === "image");
   const thumb = useQuery({
     queryKey: ["thumb-token", file.id],
     queryFn: () => api<{ streamToken: string }>(`/api/stream-token/${file.id}`, { method: "POST" }),
     enabled: Boolean(canThumb),
     staleTime: 45 * 60 * 1000
   });
-  const src = thumb.data?.streamToken ? `${API_URL}/api/thumbnail/${file.id}?st=${encodeURIComponent(thumb.data.streamToken)}` : null;
+  // FLACs in the music library carry album art: use the same cover endpoint the Music app uses.
+  useEffect(() => {
+    if (!isFlac) return;
+    let active = true; let url: string | null = null;
+    void authenticatedFetch(`/api/music/library/${file.id}/cover`).then(async response => {
+      if (!response.ok || !active) return;
+      url = URL.createObjectURL(await response.blob()); setCover(url);
+    }).catch(() => undefined);
+    return () => { active = false; if (url) URL.revokeObjectURL(url); };
+  }, [file.id, isFlac]);
+  const src = cover ?? (!failed && thumb.data?.streamToken ? `${API_URL}/api/thumbnail/${file.id}?st=${encodeURIComponent(thumb.data.streamToken)}` : null);
   if (src) {
     return (
-      <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl bg-white/10">
-        <img src={src} alt="" className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      <span className="file-thumb h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-white/10">
+        <img src={src} alt="" className="h-full w-full object-cover" onError={() => { setFailed(true); setCover(null); }} />
       </span>
     );
   }
