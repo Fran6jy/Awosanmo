@@ -1386,3 +1386,9 @@ body {
   body.files-selecting .finder-selection:not([aria-label]) { display: flex !important; position: sticky; top: 0; z-index: 5; }
   body.files-selecting .finder-selection input[type="checkbox"], body.files-selecting .files-file-row > input[type="checkbox"] { display: block !important; width: 22px; height: 22px; border-radius: 50%; accent-color: #2563eb; }
 }
+@media (max-width: 1023px) {
+  .files-toolbar button.ios-select-btn { width: auto !important; min-width: 0 !important; height: 34px !important; min-height: 0 !important; padding: 0 14px !important; border: 0 !important; border-radius: 17px !important; font-size: 15px !important; grid-column: auto !important; flex: 0 0 auto !important; }
+  body.files-selecting .files-file-row input[type="checkbox"], body.files-selecting .finder-selection input[type="checkbox"] { -webkit-appearance: none; appearance: none; display: grid !important; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; margin: 0; border: 1.5px solid #c7c7cc; border-radius: 50%; background: transparent; }
+  body.files-selecting .files-file-row input[type="checkbox"]:checked, body.files-selecting .finder-selection input[type="checkbox"]:checked { border-color: #2563eb; background: #2563eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; }
+  body.files-selecting .files-file-row { cursor: pointer; }
+}
