@@ -1331,3 +1331,5 @@ body {
 .shortcut-icon.has-app-icon { width: 64px !important; height: 64px !important; padding: 0 !important; border: 0 !important; border-radius: 15px !important; background: none !important; box-shadow: 0 8px 16px -10px rgba(0,0,0,.6) !important; }
 .shortcut-icon.has-app-icon::before { display: none !important; }
 @media (max-width: 1023px) { .shortcut-icon.has-app-icon { width: 60px !important; height: 60px !important; border-radius: 14px !important; } }
+.desktop-shortcut .shortcut-icon.has-app-icon, .desktop-shortcut:nth-child(n) .shortcut-icon.has-app-icon { background: none !important; background-image: none !important; overflow: hidden; }
+.desktop-shortcut .shortcut-icon.has-app-icon svg.app-icon { width: 100% !important; height: 100% !important; stroke-width: 0 !important; }
