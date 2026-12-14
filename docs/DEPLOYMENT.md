@@ -30,9 +30,10 @@ must be told where the backend lives:
 VITE_API_BASE_URL=https://your-vps-domain.example.com
 ```
 
-`vercel.json` at the repo root scopes the build to `apps/web` and rewrites SPA
-routes. **Note:** streaming, WebSockets, and downloads still go directly to your
-VPS — Vercel only serves the HTML/JS/CSS shell.
+There is no Vercel config in the repo any more (the live site serves the SPA from
+the API container). To split it out you would add one that builds `apps/web`
+and rewrites SPA routes to `index.html`. Streaming, WebSockets, and downloads
+would still go directly to your VPS.
 
 ### Why not the whole app on Vercel?
 

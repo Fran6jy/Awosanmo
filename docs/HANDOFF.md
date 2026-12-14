@@ -1,5 +1,67 @@
 # Awosanmo — Operations & Handoff
 
+## 2026-12-14 Desktop and phone redesign (current state)
+
+**Workflow.** Single contributor: commit and push straight to `main`, then deploy
+to Abram's box. The one-line deploy used throughout (from a machine with the key):
+
+```bash
+git push origin main && ssh -i ~/.ssh/abram-a1.key ubuntu@129.213.98.196 \
+  'cd /opt/awosanmo && sudo git pull -q --ff-only \
+   && sudo docker compose -f docker-compose.prod.yml build awosanmo \
+   && sudo docker compose -f docker-compose.prod.yml up -d awosanmo \
+   && until curl -fsS http://127.0.0.1:4000/health; do sleep 2; done'
+```
+
+The web build only runs inside Docker on the VM. Locally, check types with
+`npx tsc --noEmit` in `apps/web`.
+
+**Two layouts, one app.** The breakpoint is 1024px.
+- **Desktop (≥1024px), macOS-style.** Menu bar, dock, and a window manager
+  (`apps/web/src/components/WindowManager.tsx`). Files, Music, Settings and file
+  previews (`/view/:id`) open as windows that stay open together. The URL decides
+  which window is in front; all app routes are children of one layout route in
+  `main.tsx`, so the desktop never remounts and music keeps playing.
+  - Windows drag by the title bar, resize from any edge, zoom (green / double-click
+    the title), minimise to the dock (yellow, ⌘M) and close (red, ⌘W).
+  - Open windows are kept in `sessionStorage` (`awosanmo-open-windows`), each
+    window's size and position in `localStorage` (`awosanmo-window-<app>`).
+  - Windows always open and resize between the menu bar (`MENU_BAR`) and the dock
+    (`DOCK_SPACE`).
+- **Phone (<1024px), iOS-style.** Home screen of app icons, a bottom tab bar
+  (Home, Files, Music, Settings), one app on screen at a time, inset grouped
+  lists, Select mode in Files, drill-in Settings, and a lock-screen sign-in.
+
+**Files window (desktop).**
+- Favourites sidebar; dropping files on a sidebar folder moves them.
+- Sortable Name / Date Added / Size / Kind columns; narrow windows hide Date and
+  Kind. List or icon view, remembered in `awosanmo-files-view`.
+- Click selects, ⌘/Ctrl-click adds, Shift-click selects a range, double-click
+  opens, clicking empty space clears.
+- The toolbar has small menus for the type filter, New folder, Paste (only after
+  Cut/Copy) and Upload (Files… / Folder…).
+- No buttons on rows. Open, Download, Rename, Cut, Copy, Move and Delete are in
+  the right-click menu; the selection bar keeps Download ZIP, Move and Delete.
+- A bottom status bar shows the item count, how many are selected, and free space.
+
+**Look.**
+- Custom Awosanmo icon set in `components/AppIcon.tsx`; no Apple artwork.
+- Light and dark mode cover every window, menu, widget, the menu bar and the
+  dock, using neutral macOS greys. Settings → Appearance has a Light / Dark picker.
+- The theme is stored in `localStorage.theme` and `awosanmo-macos-theme`.
+- Menus (right-click, Upload, filter) are drawn at page level (a React portal), so
+  they never inherit a window's layout.
+
+**Video.** Videos the browser can't play natively (HEVC, MKV…) stream through the
+server's HLS transcode. The viewer uses hls.js first and native HLS only where
+hls.js can't run (iPhone Safari): Chromium reports "maybe" for native HLS and then
+fails.
+
+**Removed as unused (2026-12-14):** the Wishlist panel component (the
+`/api/wishlist` routes still exist, but nothing in the UI calls them),
+`Dockerfile.prebuilt` and its `.dockerignore`, and `vercel.json`.
+
+## 2026-10-10 Finder and appearance pass
 ## 2026-10-10 Finder and appearance pass
 
 - Files uses one Finder-style window with one scoped search, integrated path controls, actions, selection, and file list.
@@ -34,11 +96,11 @@
   verification pass. Legacy rows marked complete with physically short files
   are reopened automatically and fetch their missing pieces.
 
-> **Repository boundary:** Awosanmo owns the private cloud, torrent,
-> file-management, and media-preview product. JYMusic is maintained separately
-> at [`Fran6jy/jymusic`](https://github.com/Fran6jy/jymusic) and is deployed from
-> `/opt/jymusic` on its own host. Do not add `apps/music`, music API routes, or
-> JYMusic deployment files back to this repository.
+> **Music lives here now.** Music is part of Awosanmo: the `music` API module, the
+> Music window, and the Mornye download sidecar in `services/mornye/` (run by
+> `docker-compose.prod.yml`). See [MUSIC_ARCHITECTURE.md](MUSIC_ARCHITECTURE.md).
+> The older, separate JYMusic project at `Fran6jy/jymusic` is not part of this
+> deployment.
 
 A complete operational picture of the running system: how it's deployed, how to
 run it day-to-day, what's implemented, what isn't, and the gotchas that will bite
@@ -166,22 +228,28 @@ apps/
         files/             list/rename/delete/bulk/move/zip + download/subtitle
         folders/           folders CRUD + move + upload-path creation (user-scoped)
         uploads/           file/folder upload (streamed to disk, quota protected)
-        wishlist/          saved magnets to add later
+        music/             catalog search, Mornye proxy, download queue, FLAC sync (see MUSIC_ARCHITECTURE.md)
+        webdav/            opt-in WebDAV access for Documents by Readdle
+        wishlist/          saved magnets (API only; no UI)
         media/             ffprobe metadata worker
-        storage/, search/, admin/, playback/
+        account/, storage/, search/, admin/
       openapi.ts           OpenAPI 3.0 spec (served at /api/docs)
       __tests__/           Vitest suites (auth, isolation)
   web/                     React + TS + Vite + Tailwind + Framer Motion SPA
     src/
-      pages/               Dashboard, FilesPage, FileViewer, Player, TorrentDetail, System, Login
-      components/          Shell, CommandPalette, LiveSync, Toast, ErrorBoundary,
-                           ContextMenu, Wishlist, TwoFactorSettings
+      pages/               Dashboard (the desktop / home screen), FilesPage, MusicPage,
+                           FileViewer, Player, TorrentDetail, SystemPage (Settings), Login
+      components/          Shell (menu bar, dock, tab bar), WindowManager, AppIcon,
+                           CommandPalette, LiveSync, Toast, ErrorBoundary, ContextMenu,
+                           TorrentFilePicker, OpenStreamWithModal, TwoFactorSettings
       lib/                 api.ts (fetch + upload + zip + refresh), socket.ts,
                            clipboard.ts, format.ts, fileTypes.ts
       styles.css           Premium dark/light design system utilities and global UI
+services/mornye/           music download sidecar image
 deploy/                    nginx.conf, systemd units, Oracle setup + backup scripts
-docs/                      DEPLOYMENT.md, HANDOFF.md (this file)
-Dockerfile, docker-compose.yml, docker-compose.prod.yml, vercel.json
+docs/                      DEPLOYMENT.md, HANDOFF.md (this file), MUSIC_ARCHITECTURE.md
+scripts/                   cleanup-storage.py
+Dockerfile, docker-compose.yml, docker-compose.prod.yml
 ```
 
 ---
@@ -321,18 +389,20 @@ socket joins a per-user room, so `torrents:update` and notifications are deliver
 `notification`. The SPA feeds these into the React Query cache (`components/LiveSync.tsx`).
 
 ### Frontend routes and viewers
-- `/files` — dense Seedr-style file manager with folders, search, bulk actions,
-  right-click context menus, and download/rename/delete actions.
+- `/files` — the Files window (see the top of this file for the desktop layout).
   - **Drag to move:** drag a file (or the whole current selection) onto a folder
-    row or the "Library" breadcrumb to move it. During a drag the entire list
+    row or a Favourites sidebar folder to move it. During a drag the entire list
     accepts the drop (`dropEffect="move"`), so the cursor never flips to the red
     not-allowed icon; folders highlight as drop zones, a custom indigo "Move N
     files" ghost follows the cursor, and a bottom hint banner explains the action.
     A drop only moves when it lands on a folder/breadcrumb; anywhere else cancels.
-  - **Delete confirmation:** every delete path (row button, context-menu Delete,
-    and the bulk Delete bar) opens a confirmation modal before removing files.
-- `/view/:id` — unified viewer. Supports video, audio, images, PDFs, text-like
-  files, and EPUBs. EPUB rendering uses `epubjs`.
+  - **Delete confirmation:** every delete path (context-menu Delete, the
+    Delete key, and the selection bar's Delete) opens a confirmation modal before removing files.
+- `/view/:id` — unified viewer, opened as a "Preview" window on desktop. Supports
+  video, audio, images, PDFs, text-like files, and EPUBs. EPUB rendering uses `epubjs`.
+- `/music` — Music window: Discover, Library, Downloads, Settings.
+- `/system` — Settings window: Appearance, Password & Security, Connections,
+  Storage, About this Server.
 - `/watch/:id` — compatibility route that now delegates to `/view/:id`.
 - Dashboard hides the `local-uploads` pseudo-torrent, so direct uploads do not
   appear with pause/reannounce controls after they complete.
@@ -342,6 +412,10 @@ socket joins a per-user room, so `torrents:update` and notifications are deliver
   metadata" immediately instead of waiting for the next poll/socket tick.
 
 ### Frontend visual system
+> **Superseded.** The notes below describe the earlier dark "Plex/Linear" design.
+> The current look is the macOS / iOS design described at the top of this file;
+> they are kept for history only.
+
 - Premium dark Plex/Linear-style aesthetic: near-black `#07070C` base, indigo
   `#6366F1` accent, light text, subtle indigo aurora glow, and a faint green tint.
 - Light mode is also supported with a persistent header toggle. The selected
@@ -603,7 +677,8 @@ Nice-to-have:
 - Remote URL / FTP / SFTP fetch, cloud-storage integrations, share links, RSS,
   plugin architecture (see the original spec).
 
-Done since the first handoff: wishlist, refresh tokens, multi-user isolation,
+Done since the first handoff: macOS-style multitasking desktop, iOS-style phone
+layout, music downloads + library, refresh tokens, multi-user isolation,
 2FA, OpenAPI docs, automated tests, file previews, EPUB reader, clipboard
 auto-paste, header storage quota, premium dark redesign, light theme toggle,
 low-cost fast magnet mode, Seedr-style completion cleanup, opaque overlays,

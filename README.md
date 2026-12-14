@@ -1,15 +1,20 @@
 # Awosanmo
 
-**A self-hosted private cloud-torrenting and streaming platform.** Paste a magnet
-link, upload a `.torrent`, or upload any file — Awosanmo downloads it onto your
-VPS and lets you **stream or download it from anywhere**, with sequential
-downloading so video starts playing before the download finishes.
+**A self-hosted private cloud, torrent client, media player and music library.**
+Paste a magnet link, upload a `.torrent`, or upload any file — Awosanmo downloads
+it onto your VPS and lets you **stream or download it from anywhere**, with
+sequential downloading so video starts playing before the download finishes.
+
+It looks and works like a small operating system: a **macOS-style desktop** on
+computers (menu bar, dock, windows you can drag, resize, minimise and keep open
+together) and an **iOS-style app layout** on phones (home screen and tab bar).
 
 A lightweight, self-hosted alternative to Seedr, tuned to run on a 1 vCPU / 1 GB
 RAM box (the Oracle Cloud Free Tier in particular).
 
 > **Live & deployed.** Running on an Oracle Ubuntu VM behind nginx + a Cloudflare
 > tunnel. For operating the running instance, see **[docs/HANDOFF.md](docs/HANDOFF.md)**.
+> Music is documented in **[docs/MUSIC_ARCHITECTURE.md](docs/MUSIC_ARCHITECTURE.md)**.
 
 ---
 
@@ -26,20 +31,28 @@ RAM box (the Oracle Cloud Free Tier in particular).
 - **Selective torrent downloads** — metadata-first file picker with search,
   select-all, per-file sizes, and a selected-total summary. Only chosen files
   download, appear in the library, and count against the user's storage quota.
-- **Wishlist** — save magnets to add to downloads later (header star + panel).
+- **Desktop multitasking** — Files, Music, Settings and file previews open as
+  separate windows that stay open together. Drag, resize, zoom, minimise to the
+  dock, ⌘W / ⌘M; music keeps playing while you switch. Windows remember their
+  size and position and always stay clear of the menu bar and dock.
+- **Music** — search or paste a Spotify/Tidal/Qobuz/Deezer link, download
+  verified FLAC through the Mornye sidecar (Qobuz → Tidal → Deezer), and play it
+  from the Library. See `docs/MUSIC_ARCHITECTURE.md`.
 - **Streaming + previews** — HTTP range requests / 206 partial content, fast seek,
   no full buffering, token-authenticated per file, video resume position, audio
   playback, browser-compatible MKV/HEVC transcode fallback, image/PDF/text
   previews, and an in-browser EPUB reader.
-- **Mac-inspired workspace** — desktop-style navigation, a unified Finder-like
-  file manager, account-synced custom wallpapers, accessible glass contrast, and
-  representative video thumbnails.
+- **Finder-style Files window** — Favourites sidebar (drop files on it to move
+  them), sortable Name / Date Added / Size / Kind columns, list or icon view,
+  click / ⌘-click / Shift-click selection, double-click to open, a status bar,
+  and compact toolbar menus (filter, new folder, upload files or a folder).
+  Account-synced custom wallpapers and representative video thumbnails.
 - **Finder operations** — hierarchical folder navigation and moves, movable folders,
   recursive folder cut/copy/paste, desktop right-click and mobile long-press menus,
   with destructive actions kept out of the persistent file list,
   cut/copy/paste, drag-and-drop uploads, type filters, and multi-file actions.
-- **Reader and player controls** — PDF/EPUB zoom, separate viewer windows for
-  multitasking, true fullscreen viewing, and an explicit **Open with** chooser
+- **Reader and player controls** — PDF/EPUB zoom, previews that open as their
+  own desktop window, true fullscreen viewing, and an explicit **Open with** chooser
   for VLC, the device share sheet, or copying a signed HTTPS stream URL for any
   network player.
 - **Files** — upload individual files or whole folders (streamed to disk with
@@ -76,14 +89,14 @@ RAM box (the Oracle Cloud Free Tier in particular).
   notifications on completion.
 - **Media metadata** — `ffprobe` extracts resolution, codec, duration, bitrate,
   frame rate, and track counts.
-- **Awosanmo Cloud OS** — a premium macOS-inspired workspace with a compact
-  desktop menu bar, application dock, Finder-style window materials, familiar
-  traffic-light window cues, restrained motion, and polished dark/light themes.
-  It keeps Awosanmo's own identity while making file management feel immediately
-  familiar; Ctrl-K search, responsive mobile navigation, loading states, and the
-  error boundary remain built in.
-- **Phone-first controls** — compact icon toolbars keep Finder and media viewers
-  usable in portrait and landscape; less common fields expand only when invoked.
+- **Awosanmo Cloud OS** — a macOS-inspired desktop (menu bar, dock, working
+  traffic-light buttons, a lock-screen sign-in, a System Settings-style Settings
+  window with a Light / Dark picker) and its own Awosanmo icon set. Light and
+  dark mode cover every window, menu and widget. Ctrl-K search and the error
+  boundary remain built in.
+- **iOS-style phone layout** — below 1024px wide the same app becomes a home
+  screen with a bottom tab bar (Home, Files, Music, Settings), inset grouped
+  lists, a Select mode in Files, and drill-in Settings.
 - **Documented & tested** — interactive Swagger UI at `/api/docs` (OpenAPI 3.0)
   and a Vitest suite covering auth, token scopes, SSRF guards, quota races,
   selective torrent storage, byte ranges, 2FA, and user isolation.
@@ -117,17 +130,19 @@ Cloud (Ubuntu)
 apps/
   api/       Express + TypeScript API, WebTorrent engine, streaming, SQLite
   web/       React + TypeScript + Vite single-page app
+services/
+  mornye/    Music download sidecar image (Qobuz / Tidal / Deezer)
 deploy/      nginx, systemd units, Oracle setup + backup scripts
-docs/        DEPLOYMENT.md, HANDOFF.md
-Dockerfile · docker-compose*.yml · vercel.json
+docs/        DEPLOYMENT.md, HANDOFF.md, MUSIC_ARCHITECTURE.md
+scripts/     cleanup-storage.py (storage audit / cleanup)
+Dockerfile · docker-compose.yml · docker-compose.prod.yml
 ```
 
 The API also serves the built SPA (`apps/web/dist`) in production, so the whole
 app runs from **one container** on one origin.
 
-JYMusic is maintained and deployed independently from its canonical repository:
-[`Fran6jy/jymusic`](https://github.com/Fran6jy/jymusic). Music application code
-does not belong in this repository.
+Production also runs the **Mornye** music sidecar next to the app container
+(`docker-compose.prod.yml`); it is only reachable from the API.
 
 ---
 
@@ -212,9 +227,9 @@ For a permanent URL, add a domain to Cloudflare and use a *named* tunnel, or run
 ### About Vercel
 
 Vercel is serverless and **cannot host the backend** (no persistent process, no
-long-lived peer connections, ephemeral filesystem, short timeouts). Only the
-static frontend can be deployed there, pointed at your VPS API via
-`VITE_API_URL`. `vercel.json` is provided for that split. The VPS is not optional.
+long-lived peer connections, ephemeral filesystem, short timeouts). The live site
+serves the frontend from the API container, so no Vercel config is kept. The VPS
+is not optional.
 
 ---
 
@@ -239,8 +254,8 @@ static frontend can be deployed there, pointed at your VPS API via
 ## Roadmap
 
 Implemented: multi-user isolation + gated sign-up, refresh tokens, password
-change, TOTP 2FA,
-wishlist, torrent engine (magnet + `.torrent`), Seedr-style clipboard auto-paste,
+change, TOTP 2FA, macOS-style multitasking desktop, iOS-style phone layout,
+music downloads + library, torrent engine (magnet + `.torrent`), Seedr-style clipboard auto-paste,
 streaming, uploads, add-by-URL, thumbnails, file manager (search/rename/delete/
 bulk/ZIP/folders/context-menus/drag-to-folder/delete-confirm), video/audio/image/
 PDF/text/EPUB viewing, themed file previews, header storage quota, low-cost fast
