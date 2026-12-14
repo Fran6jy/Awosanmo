@@ -1716,3 +1716,9 @@ body {
 }
 /* Music library search: clear button inside the box */
 .music-search-clear { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: rgba(120,120,128,.25); color: inherit; flex-shrink: 0; }
+/* Phone: search-result actions shrink to a round icon so titles get the room. */
+@media (max-width: 1023px) {
+  .music-result-action button { width: 36px; height: 36px; padding: 0 !important; border-radius: 999px !important; justify-content: center; flex-shrink: 0; }
+  .music-result-action button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .music-result-action button svg { width: 16px !important; height: 16px !important; }
+}
