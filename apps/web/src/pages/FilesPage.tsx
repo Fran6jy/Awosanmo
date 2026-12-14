@@ -568,6 +568,7 @@ export function FilesPage() {
                   {canPreview(file) ? <Link to={`/view/${file.id}`} className="files-name-link block truncate font-semibold text-white transition hover:text-stream">{file.name}</Link> : null}
                   <p className={`files-name truncate font-semibold text-white ${canPreview(file) ? "has-link" : ""}`} title={file.name}>{file.name}</p>
                   <p className="files-subline mt-1 truncate text-xs text-slate-400">{[formatBytes(file.size), fileDetail(file, searching)].filter(Boolean).join(" · ")}</p>
+                  {searching ? <p className="files-where truncate">in {file.folder_name ?? "Library"}</p> : null}
                 </div>
               </div>
               <span className="files-col files-date">{formatDate(file.created_at)}</span>

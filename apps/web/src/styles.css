@@ -1743,3 +1743,9 @@ body {
 }
 .music-ext-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
 .music-body { overflow-x: hidden; }
+/* Desktop search results: the folder each file lives in, under its name. */
+.files-where { display: none; }
+@media (min-width: 1024px) {
+  .files-where { display: block; margin-top: 1px; font-size: 11px; line-height: 1.2; color: #8e8e93; }
+  .files-list.is-grid .files-where { display: none; }
+}
