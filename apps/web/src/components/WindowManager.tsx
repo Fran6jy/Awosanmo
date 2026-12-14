@@ -10,14 +10,18 @@ import { useLocation, useNavigate } from "react-router-dom";
  * The URL names the focused app (/files, /music, /system); "/" means the desktop has focus. On phones
  * only the focused app shows, full screen, like iOS; the others stay alive in the background.
  */
-export type AppId = "files" | "music" | "system";
-export const APP_IDS: AppId[] = ["files", "music", "system"];
+export type AppId = "files" | "music" | "system" | "viewer";
+export const APP_IDS: AppId[] = ["files", "music", "system", "viewer"];
+/** /files, /music, /system, or /view/:fileId (the file preview window). */
 export const appFromPath = (pathname: string): AppId | null => {
   const first = pathname.split("/")[1];
-  return (APP_IDS as string[]).includes(first) ? (first as AppId) : null;
+  if (first === "view") return pathname.split("/")[2] ? "viewer" : null;
+  return (APP_IDS as string[]).includes(first) && first !== "viewer" ? (first as AppId) : null;
 };
+const paramFromPath = (pathname: string) => (pathname.startsWith("/view/") ? pathname.split("/")[2] : undefined);
+const pathOf = (win: { id: AppId; param?: string }) => (win.id === "viewer" ? `/view/${win.param ?? ""}` : `/${win.id}`);
 
-type Win = { id: AppId; minimized: boolean; zoomed: boolean; x: number; y: number; w: number; h: number };
+type Win = { id: AppId; param?: string; minimized: boolean; zoomed: boolean; x: number; y: number; w: number; h: number };
 type State = { wins: Win[] }; // array order is stacking order: last is on top
 
 const GEOMETRY_KEY = (id: AppId) => `awosanmo-window-${id}`;
@@ -26,7 +30,7 @@ const MENU_BAR = 34, DOCK_SPACE = 96;
 
 function defaultGeometry(id: AppId, index: number) {
   const vw = window.innerWidth, vh = window.innerHeight;
-  const size: Record<AppId, [number, number]> = { files: [1120, 700], music: [1040, 640], system: [920, 600] };
+  const size: Record<AppId, [number, number]> = { files: [1120, 700], music: [1040, 640], system: [920, 600], viewer: [1000, 680] };
   const w = Math.min(size[id][0], vw - 80), h = Math.min(size[id][1], vh - MENU_BAR - DOCK_SPACE - 20);
   return { x: Math.round((vw - w) / 2) + index * 28, y: MENU_BAR + 16 + index * 28, w, h };
 }
@@ -50,15 +54,16 @@ try {
 const listeners = new Set<() => void>();
 function set(next: State) {
   state = next;
-  sessionStorage.setItem(SESSION_KEY, JSON.stringify(next.wins.map(w => w.id)));
+  sessionStorage.setItem(SESSION_KEY, JSON.stringify(next.wins.filter(w => w.id !== "viewer").map(w => w.id)));
   listeners.forEach(l => l());
 }
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
 export const useWindows = () => useSyncExternalStore(subscribe, () => state);
 
-function openOrFocus(id: AppId) {
+function openOrFocus(id: AppId, param?: string) {
   const existing = state.wins.find(w => w.id === id);
-  const win: Win = existing ? { ...existing, minimized: false } : { id, minimized: false, zoomed: false, ...(savedGeometry(id) ?? defaultGeometry(id, state.wins.length)) };
+  if (existing && state.wins[state.wins.length - 1] === existing && !existing.minimized && existing.param === param) return;
+  const win: Win = existing ? { ...existing, param: param ?? existing.param, minimized: false } : { id, param, minimized: false, zoomed: false, ...(savedGeometry(id) ?? defaultGeometry(id, state.wins.length)) };
   set({ wins: [...state.wins.filter(w => w.id !== id), win] });
 }
 function update(id: AppId, patch: Partial<Win>, persist = false) {
@@ -69,7 +74,7 @@ function update(id: AppId, patch: Partial<Win>, persist = false) {
 /** The window to focus once `id` goes away: the topmost one still on screen. */
 const nextPath = (without: AppId) => {
   const next = [...state.wins].reverse().find(w => w.id !== without && !w.minimized);
-  return next ? `/${next.id}` : "/";
+  return next ? pathOf(next) : "/";
 };
 
 type Actions = { close: () => void; minimize: () => void; zoom: () => void };
@@ -93,10 +98,12 @@ export function useFocusedWindowCommands() {
 const FilesPage = lazy(() => import("../pages/FilesPage").then(m => ({ default: m.FilesPage })));
 const MusicPage = lazy(() => import("../pages/MusicPage").then(m => ({ default: m.MusicPage })));
 const SystemPage = lazy(() => import("../pages/SystemPage").then(m => ({ default: m.SystemPage })));
-const APPS: Record<AppId, { title: string; render: () => ReactNode }> = {
+const FileViewer = lazy(() => import("../pages/FileViewer").then(m => ({ default: m.FileViewer })));
+const APPS: Record<AppId, { title: string; render: (win: Win) => ReactNode }> = {
   files: { title: "Files", render: () => <FilesPage /> },
   music: { title: "Music", render: () => <MusicPage /> },
   system: { title: "Settings", render: () => <SystemPage /> },
+  viewer: { title: "Preview", render: win => <FileViewer fileId={win.param} /> },
 };
 
 export function WindowLayer() {
@@ -104,7 +111,8 @@ export function WindowLayer() {
   const focused = appFromPath(pathname);
   const { wins } = useWindows();
   // The URL is the source of truth for focus: visiting /music opens (or restores) Music on top.
-  useEffect(() => { if (focused) openOrFocus(focused); }, [focused]);
+  const param = paramFromPath(pathname);
+  useEffect(() => { if (focused) openOrFocus(focused, param); }, [focused, param]);
   useEffect(() => {
     document.documentElement.classList.toggle("app-focused", Boolean(focused));
     return () => document.documentElement.classList.remove("app-focused");
@@ -122,7 +130,7 @@ function AppWindow({ win, z, focused }: { win: Win; z: number; focused: boolean 
   const navigate = useNavigate();
   const ref = useRef<HTMLDivElement>(null);
   const desktop = () => window.matchMedia("(min-width: 1024px)").matches;
-  const focus = () => { if (!focused) navigate(`/${win.id}`); };
+  const focus = () => { if (!focused) navigate(pathOf(win)); };
 
   const actions: Actions = {
     close: () => {
@@ -192,7 +200,7 @@ function AppWindow({ win, z, focused }: { win: Win; z: number; focused: boolean 
         <div ref={ref} style={style} aria-label={`${APPS[win.id].title} window`}
           className={`app-window app-window-${win.id} ${focused ? "is-focused" : ""} ${win.minimized ? "is-minimized" : ""} ${win.zoomed ? "is-zoomed" : ""}`}>
           {!win.zoomed && RESIZE_HANDLES.map(dir => <span key={dir} data-resize={dir} className={`win-resize win-resize-${dir}`} aria-hidden="true" />)}
-          <Suspense fallback={<div className="app-window-loading" />}>{APPS[win.id].render()}</Suspense>
+          <Suspense fallback={<div className="app-window-loading" />}>{APPS[win.id].render(win)}</Suspense>
         </div>
       </InWindowContext.Provider>
     </WindowActionsContext.Provider>

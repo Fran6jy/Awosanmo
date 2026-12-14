@@ -6,7 +6,7 @@ import { ArrowLeft, Download, Expand, ExternalLink, FileText, Image as ImageIcon
 import { API_URL, api, token } from "../lib/api";
 import { formatBytes } from "../lib/format";
 import { previewKind } from "../lib/fileTypes";
-import { ThemeToggle } from "../components/ThemeToggle";
+import { WindowControls } from "../components/Shell";
 import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
 import { pushToast } from "../components/Toast";
 
@@ -17,9 +17,10 @@ type FileRow = {
 };
 type Playback = { positionSeconds: number; updatedAt: string | null; subtitles: { id: string; name: string; path: string }[] };
 
-export function FileViewer() {
+export function FileViewer({ fileId }: { fileId?: string } = {}) {
   const authed = !!token();
-  const { id } = useParams();
+  const params = useParams();
+  const id = fileId ?? params.id;
   const mediaRef = useRef<HTMLVideoElement | null>(null);
   const viewerRef = useRef<HTMLDivElement | null>(null);
   const [text, setText] = useState<string | null>(null);
@@ -143,10 +144,11 @@ export function FileViewer() {
   if (!authed) return <Navigate to="/login" replace />;
 
   return (
-    <main className="min-h-screen text-slate-100">
-      <header className="viewer-header sticky top-0 z-20 border-b border-line bg-[color:var(--app-bg)]/90 backdrop-blur-xl">
+    <div className="viewer-window text-slate-100">
+      <header className="viewer-header finder-titlebar sticky top-0 z-20 border-b border-line bg-[color:var(--app-bg)]/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3">
-          <Link to="/files" className="btn-ghost px-3">
+          <WindowControls />
+          <Link to="/files" className="viewer-back btn-ghost px-3">
             <ArrowLeft className="h-4 w-4" /> Files
           </Link>
           <div className="viewer-meta min-w-0 flex-1">
@@ -154,7 +156,6 @@ export function FileViewer() {
             <p className="text-xs text-slate-400">{meta ? `${kind.toUpperCase()} · ${formatBytes(meta.size)}` : "Preparing secure preview"}</p>
           </div>
           <div className="viewer-actions flex shrink-0 items-center gap-2">
-            <ThemeToggle />
             {(kind === "video" || kind === "audio") && src ? <button onClick={() => setExternalMenu(true)} className="btn-ghost" title="Open in another player"><ExternalLink className="h-4 w-4" /><span className="hidden sm:inline">Open with</span></button> : null}
             <button onClick={() => void enterFullscreen()} className="btn-ghost" title="View fullscreen"><Expand className="h-4 w-4" /><span className="hidden sm:inline">Fullscreen</span></button>
             <button onClick={() => window.open(location.href, `awosanmo-${id}`, "popup,width=1200,height=820")} className="viewer-new-window btn-ghost" title="Keep this viewer open in a separate window"><Maximize2 className="h-4 w-4" /><span className="hidden sm:inline">New window</span></button>
@@ -223,7 +224,7 @@ export function FileViewer() {
         </div>
       </section>
       {externalMenu && src ? <OpenStreamWithModal src={src} title={meta?.name ?? "Awosanmo stream"} onClose={() => setExternalMenu(false)} /> : null}
-    </main>
+    </div>
   );
 }
 

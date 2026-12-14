@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ArrowRight, ChevronRight, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, LayoutGrid, List as ListIcon, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { Shell, WindowControls } from "../components/Shell";
 import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
 import { pushToast } from "../components/Toast";
@@ -12,9 +12,12 @@ import { canPreview, previewKind } from "../lib/fileTypes";
 
 type FileRow = {
   id: string; name: string; path: string; size: number; media_kind: string; streamable: number; thumbnail_path?: string | null;
-  duration?: number | null; width?: number | null; height?: number | null; codec_video?: string | null; probe_status?: string;
+  duration?: number | null; width?: number | null; height?: number | null; codec_video?: string | null; probe_status?: string; created_at?: string;
 };
-type FolderRow = { id: string; name: string; parent_id: string | null };
+type FolderRow = { id: string; name: string; parent_id: string | null; created_at?: string };
+type SortKey = "name" | "date" | "size" | "kind";
+const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
+const formatDate = (iso?: string) => { if (!iso) return "--"; const d = new Date(iso); return Number.isNaN(d.getTime()) ? "--" : d.toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" }); };
 type FolderList = { folders: FolderRow[]; breadcrumb: FolderRow[] };
 type UrlDownload = { id: string; name: string; status: string; downloaded: number; size: number; error?: string | null };
 
@@ -49,6 +52,14 @@ export function FilesPage() {
   const folderInput = useRef<HTMLInputElement>(null);
   const nav = useNavigate();
   const searching = query.trim().length > 0;
+  // Finder-style browsing on desktop: sortable columns, list or icon view, click to select, double-click to open.
+  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const [view, setView] = useState<"list" | "grid">(() => (localStorage.getItem("awosanmo-files-view") === "grid" ? "grid" : "list"));
+  useEffect(() => { localStorage.setItem("awosanmo-files-view", view); }, [view]);
+  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
+  const lastClicked = useRef<string | null>(null);
+  const rootFolders = useQuery({ queryKey: ["folders", "root"], queryFn: () => api<FolderList>("/api/folders?parent=root"), enabled: authed });
+  const storage = useQuery({ queryKey: ["storage"], queryFn: () => api<{ available: number }>("/api/storage"), enabled: authed, refetchInterval: 30000 });
 
   function bindFolderInput(node: HTMLInputElement | null) {
     folderInput.current = node;
@@ -261,8 +272,31 @@ export function FilesPage() {
     onError: (e: Error) => pushToast({ type: "error", title: "Could not add URL", body: e.message.slice(0, 140) })
   });
 
-  const rows = useMemo(() => (files.data ?? []).filter((file) => filter === "all" || previewKind(file) === filter), [files.data, filter]);
-  const subfolders = folders.data?.folders ?? [];
+  const rows = useMemo(() => {
+    const list = (files.data ?? []).filter((file) => filter === "all" || previewKind(file) === filter);
+    const value = (f: FileRow) => sort.key === "size" ? f.size : sort.key === "date" ? f.created_at ?? "" : sort.key === "kind" ? previewKind(f) : f.name.toLowerCase();
+    return [...list].sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name)) * sort.dir; });
+  }, [files.data, filter, sort]);
+  const subfolders = useMemo(() => {
+    const list = folders.data?.folders ?? [];
+    const byDate = sort.key === "date";
+    return [...list].sort((a, b) => (byDate ? (a.created_at ?? "").localeCompare(b.created_at ?? "") : a.name.localeCompare(b.name, undefined, { numeric: true })) * (byDate || sort.key === "name" ? sort.dir : 1));
+  }, [folders.data, sort]);
+  function sortBy(key: SortKey) { setSort((cur) => ({ key, dir: cur.key === key ? (cur.dir === 1 ? -1 : 1) : 1 })); }
+  // Desktop: click selects, ⌘/Ctrl-click adds, Shift-click selects a range. Phones keep tap-to-open / Select mode.
+  function clickFile(e: React.MouseEvent, file: FileRow) {
+    if ((e.target as HTMLElement).closest("a,button,input")) return;
+    if (!isDesktop()) { if (selectMode) toggle(file.id); return; }
+    setSelectedFolder(null);
+    if (e.metaKey || e.ctrlKey) toggle(file.id);
+    else if (e.shiftKey && lastClicked.current) {
+      const ids = rows.map((r) => r.id); const a = ids.indexOf(lastClicked.current), b = ids.indexOf(file.id);
+      if (a >= 0 && b >= 0) setSelected(new Set(ids.slice(Math.min(a, b), Math.max(a, b) + 1)));
+    } else setSelected(new Set([file.id]));
+    lastClicked.current = file.id;
+  }
+  function openFile(file: FileRow) { if (canPreview(file)) nav(`/view/${file.id}`); else void downloadOne(file.id); }
+  function openFolder(id: string) { setSelectedFolder(null); setSelected(new Set()); setFolderId(id); }
   const breadcrumb = folders.data?.breadcrumb ?? [];
   const allSelected = rows.length > 0 && selected.size === rows.length;
   const activeUrlDownloads = (urlDownloads.data ?? []).filter((download) => download.status !== "completed");
@@ -324,13 +358,13 @@ export function FilesPage() {
       <section className="finder-window files-toolbar overflow-hidden glass">
         <div className="finder-titlebar">
           <WindowControls />
-          <strong>Files</strong>
+          <strong>{searching ? "Search" : breadcrumb.at(-1)?.name ?? "Files"}</strong>
           <span />
         </div>
         <div className="finder-toolbar">
           <div className="finder-nav">
-            <button type="button" title="Library" aria-label="Go to Library" onClick={() => setFolderId("root")}><ArrowLeft /></button>
-            <button type="button" title="Forward" aria-label="Forward" disabled><ArrowRight /></button>
+            <button type="button" title="Back" aria-label="Back to the enclosing folder" disabled={folderId === "root"} onClick={() => openFolder(breadcrumb.at(-2)?.id ?? "root")}><ArrowLeft /></button>
+            <button type="button" title={view === "grid" ? "Show as list" : "Show as icons"} aria-label={view === "grid" ? "Show as list" : "Show as icons"} className="files-view-toggle" onClick={() => setView(view === "grid" ? "list" : "grid")}>{view === "grid" ? <ListIcon /> : <LayoutGrid />}</button>
           </div>
           <nav className="finder-path" aria-label="Current folder">
             <button onClick={() => setFolderId("root")}><Home /> Library</button>
@@ -340,10 +374,7 @@ export function FilesPage() {
         </div>
         <div className="finder-actionbar">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div>
-            <p className="text-xs font-semibold text-accent2">Library</p>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight">{breadcrumb.at(-1)?.name ?? "All files"}</h1>
-          </div>
+          <h1 className="files-heading text-2xl font-bold tracking-tight">{breadcrumb.at(-1)?.name ?? "All files"}</h1>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="finder-filter" title="Filter files"><Filter className="h-4 w-4" /><select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter files by type"><option value="all">All types</option><option value="video">Videos</option><option value="audio">Audio</option><option value="image">Images</option><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="text">Text</option></select></label>
             <button type="button" onClick={() => { if (selectMode) setSelected(new Set()); setSelectMode((on) => !on); }} className="ios-select-btn" aria-pressed={selectMode}>{selectMode ? "Done" : "Select"}</button>
@@ -394,7 +425,7 @@ export function FilesPage() {
 
       {/* Bulk action bar */}
       {rows.length > 0 && (
-        <section className="finder-selection flex flex-wrap items-center gap-3 px-4 py-3 glass">
+        <section className={`finder-selection flex flex-wrap items-center gap-3 px-4 py-3 glass ${selected.size ? "" : "files-selection-idle"}`}>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
             <input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((f) => f.id)))} className="h-4 w-4 accent-emerald-400" />
             {selected.size > 0 ? `${selected.size} selected` : "Select all"}
@@ -427,14 +458,27 @@ export function FilesPage() {
         onDrop={(e) => { e.preventDefault(); setExternalDrop(false); if (e.dataTransfer.files.length) void onUpload(e.dataTransfer.files); else if (dragging > 0) onFileDragEnd(); }}
       >
         {externalDrop ? <div className="pointer-events-none absolute inset-0 z-20 grid place-items-center bg-sky-500/15 backdrop-blur-sm"><div className="rounded-xl bg-white/90 px-5 py-3 font-semibold text-slate-900 shadow-xl">Drop files to upload</div></div> : null}
-        <div className="hidden min-w-0 grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] items-center border-b border-line bg-white/5 px-4 py-3 text-xs font-bold uppercase tracking-wide text-slate-400 md:grid">
+        <div className="files-body">
+        <aside className="files-sidebar" aria-label="Favourites">
+          <p>Favourites</p>
+          <button type="button" className={folderId === "root" && !searching ? "is-current" : ""} onClick={() => { setQuery(""); openFolder("root"); }}><Home /> Library</button>
+          {(rootFolders.data?.folders ?? []).map((f) => (
+            <button type="button" key={f.id} className={breadcrumb[0]?.id === f.id && !searching ? "is-current" : ""} onClick={() => { setQuery(""); openFolder(f.id); }}
+              onDragOver={(e) => allowFolderDrop(e, f.id)} onDragLeave={() => setDropFolder((cur) => (cur === f.id ? null : cur))} onDrop={(e) => onFolderDrop(e, f.id)}>
+              <FolderIcon name={f.name} /> <span>{f.name}</span>
+            </button>
+          ))}
+        </aside>
+        <div className="files-main" onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
+        <div className="files-columns" role="row">
+          {([["name", "Name"], ["date", "Date Added"], ["size", "Size"], ["kind", "Kind"]] as [SortKey, string][]).map(([key, label]) => (
+            <button type="button" key={key} onClick={() => sortBy(key)} className={sort.key === key ? "is-sorted" : ""} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+              {label}{sort.key === key ? <span aria-hidden="true">{sort.dir === 1 ? "⌃" : "⌄"}</span> : null}
+            </button>
+          ))}
           <span />
-          <span>Name</span>
-          <span>Type</span>
-          <span>Size</span>
-          <span className="text-right">Actions</span>
         </div>
-        <div className="divide-y divide-white/[0.06]">
+        <div className={`files-list divide-y divide-white/[0.06] ${view === "grid" ? "is-grid" : ""}`} onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
           {/* Subfolders */}
           {!searching && subfolders.map((f) => (
             <article
@@ -447,31 +491,35 @@ export function FilesPage() {
               onDragOver={(e) => allowFolderDrop(e, f.id)}
               onDragLeave={() => setDropFolder((cur) => (cur === f.id ? null : cur))}
               onDrop={(e) => onFolderDrop(e, f.id)}
-              className={`files-folder-row grid min-w-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition md:grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] ${dropFolder === f.id ? "bg-accent/25 ring-2 ring-inset ring-accent" : dragging ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : "hover:bg-white/5"}`}
+              onDoubleClick={() => { if (isDesktop()) openFolder(f.id); }}
+              className={`files-folder-row grid min-w-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition ${selectedFolder === f.id ? "is-selected" : ""} ${dropFolder === f.id ? "bg-accent/25 ring-2 ring-inset ring-accent" : dragging ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : "hover:bg-white/5"}`}
             >
               <span />
-              <button onClick={() => setFolderId(f.id)} className="flex min-w-0 items-center gap-3 text-left">
+              <button onClick={() => { if (isDesktop()) { setSelected(new Set()); setSelectedFolder(f.id); } else openFolder(f.id); }} className="flex min-w-0 items-center gap-3 text-left">
                 <FolderIcon name={f.name} />
                 <span className="truncate font-semibold text-white">{f.name}{dropFolder === f.id ? <span className="ml-2 text-xs font-medium text-accent2">Drop to move here</span> : null}</span>
               </button>
-              <span className="hidden text-sm text-slate-400 md:block">Folder</span>
-              <span className="hidden text-sm text-slate-400 md:block">--</span>
-              <span className="hidden md:block" />
+              <span className="files-col">{formatDate(f.created_at)}</span>
+              <span className="files-col">--</span>
+              <span className="files-col">Folder</span>
+              <span className="files-col" />
             </article>
           ))}
           {/* Files */}
           {rows.map((file) => (
-            <article key={file.id} draggable onDragStart={(e) => onFileDragStart(e, file)} onDragEnd={onFileDragEnd} onContextMenu={(e) => openFileMenu(e, file)} onPointerDown={(e) => beginLongPress(e, () => openFileMenu({ preventDefault() {}, clientX: e.clientX, clientY: e.clientY } as React.MouseEvent, file))} onPointerUp={cancelLongPress} onPointerCancel={cancelLongPress} onPointerMove={cancelLongPress} onClick={(e) => { if (selectMode && !(e.target as HTMLElement).closest("a,button,input")) toggle(file.id); }} className={`files-file-row flex min-w-0 cursor-grab items-center gap-3 px-3 py-3 transition active:cursor-grabbing sm:px-4 md:grid md:grid-cols-[44px_minmax(0,1fr)_120px_120px_160px] md:items-center ${selected.has(file.id) ? "bg-accent/10" : "hover:bg-white/5"}`}>
+            <article key={file.id} draggable onDragStart={(e) => onFileDragStart(e, file)} onDragEnd={onFileDragEnd} onContextMenu={(e) => openFileMenu(e, file)} onPointerDown={(e) => beginLongPress(e, () => openFileMenu({ preventDefault() {}, clientX: e.clientX, clientY: e.clientY } as React.MouseEvent, file))} onPointerUp={cancelLongPress} onPointerCancel={cancelLongPress} onPointerMove={cancelLongPress} onClick={(e) => clickFile(e, file)} onDoubleClick={(e) => { if (isDesktop() && !(e.target as HTMLElement).closest("a,button,input")) openFile(file); }} className={`files-file-row flex min-w-0 cursor-grab items-center gap-3 px-3 py-3 transition active:cursor-grabbing sm:px-4 ${selected.has(file.id) ? "is-selected bg-accent/10" : "hover:bg-white/5"}`}>
               <input type="checkbox" checked={selected.has(file.id)} onChange={() => toggle(file.id)} className="h-4 w-4 shrink-0 self-center accent-emerald-400" aria-label={`Select ${file.name}`} />
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 <FileThumb file={file} />
                 <div className="min-w-0">
-                  {canPreview(file) ? <Link to={`/view/${file.id}`} className="block truncate font-semibold text-white transition hover:text-stream">{file.name}</Link> : <p className="truncate font-semibold text-white">{file.name}</p>}
-                  <p className="mt-1 truncate text-xs text-slate-400">{formatBytes(file.size)} · {fileDetail(file)}</p>
+                  {canPreview(file) ? <Link to={`/view/${file.id}`} className="files-name-link block truncate font-semibold text-white transition hover:text-stream">{file.name}</Link> : null}
+                  <p className={`files-name truncate font-semibold text-white ${canPreview(file) ? "has-link" : ""}`} title={file.name}>{file.name}</p>
+                  <p className="files-subline mt-1 truncate text-xs text-slate-400">{formatBytes(file.size)} · {fileDetail(file)}</p>
                 </div>
               </div>
-              <span className="hidden text-sm capitalize text-slate-400 md:block">{previewKind(file)}</span>
-              <span className="hidden font-mono text-sm text-slate-300 md:block">{formatBytes(file.size)}</span>
+              <span className="files-col">{formatDate(file.created_at)}</span>
+              <span className="files-col">{formatBytes(file.size)}</span>
+              <span className="files-col capitalize">{previewKind(file)}</span>
               <div className="file-actions flex shrink-0 gap-1 md:justify-end">
                 {canPreview(file) ? <Link to={`/view/${file.id}`} className="hidden h-10 w-10 place-items-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-stream sm:grid" aria-label="Open"><Eye className="h-4 w-4" /></Link> : null}
                 <button onClick={() => void downloadOne(file.id)} className="grid h-10 w-10 place-items-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-stream" aria-label="Download"><Download className="h-4 w-4" /></button>
@@ -480,6 +528,11 @@ export function FilesPage() {
             </article>
           ))}
           {!rows.length && !subfolders.length ? <div className="p-10 text-center text-slate-400">{searching ? "No files match your search." : "This folder is empty. Upload files or a .torrent, or create a folder."}</div> : null}
+        </div>
+        <footer className="files-statusbar">
+          {(searching ? 0 : subfolders.length) + rows.length} item{(searching ? 0 : subfolders.length) + rows.length === 1 ? "" : "s"}{selected.size ? `, ${selected.size} selected` : ""}{storage.data ? ` · ${formatBytes(storage.data.available)} available` : ""}
+        </footer>
+        </div>
         </div>
       </section>
 

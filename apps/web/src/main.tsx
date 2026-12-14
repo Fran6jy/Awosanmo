@@ -19,7 +19,6 @@ document.documentElement.dataset.theme = savedTheme === "light" ? "light" : "dar
 const Dashboard = lazy(() => import("./pages/Dashboard").then((module) => ({ default: module.Dashboard })));
 const Login = lazy(() => import("./pages/Login").then((module) => ({ default: module.Login })));
 const Player = lazy(() => import("./pages/Player").then((module) => ({ default: module.Player })));
-const FileViewer = lazy(() => import("./pages/FileViewer").then((module) => ({ default: module.FileViewer })));
 const TorrentDetail = lazy(() => import("./pages/TorrentDetail").then((module) => ({ default: module.TorrentDetail })));
 
 function Page({ children }: { children: React.ReactNode }) {
@@ -33,12 +32,11 @@ const queryClient = new QueryClient();
 const router = createBrowserRouter([
   // One desktop for "/" and every app: it stays mounted while you switch apps, so open windows
   // (and whatever Music is playing) carry on. The path only says which window has focus.
-  { element: <Page><Dashboard /></Page>, children: [{ path: "/" }, { path: "/files" }, { path: "/system" }, { path: "/music" }] },
+  { element: <Page><Dashboard /></Page>, children: [{ path: "/" }, { path: "/files" }, { path: "/system" }, { path: "/music" }, { path: "/view/:id" }] },
   { path: "/login", element: <Page><Login /></Page> },
   { path: "/lock", element: <Page><Login /></Page> },
   { path: "/torrents/:id", element: <Page><TorrentDetail /></Page> },
-  { path: "/watch/:id", element: <Page><Player /></Page> },
-  { path: "/view/:id", element: <Page><FileViewer /></Page> }
+  { path: "/watch/:id", element: <Page><Player /></Page> }
 ]);
 
 async function start() {
