@@ -1722,3 +1722,4 @@ body {
   .music-result-action button > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .music-result-action button svg { width: 16px !important; height: 16px !important; }
 }
+.music-result-action button { white-space: nowrap; }

@@ -248,7 +248,7 @@ export function MusicPage() {
             <span className="truncate text-sm">{track.album}</span>
             <span>{match ? <QualityBadge track={match} /> : <span className="music-muted text-xs">Catalog result</span>}</span>
             <span className="music-muted text-sm">{time(track.durationMs ? track.durationMs / 1000 : null)}</span>
-            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title} as FLAC`} title="Download FLAC"><Download className="h-3.5 w-3.5" /><span>Download FLAC</span></button>}</div>
+            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title} as FLAC`} title="Download FLAC"><Download className="h-3.5 w-3.5" /><span>Download</span></button>}</div>
           </div>;
         })}
       </div>}
