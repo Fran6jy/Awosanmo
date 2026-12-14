@@ -463,7 +463,7 @@ export function FilesPage() {
           <p>Favourites</p>
           <button type="button" className={folderId === "root" && !searching ? "is-current" : ""} onClick={() => { setQuery(""); openFolder("root"); }}><Home /> Library</button>
           {(rootFolders.data?.folders ?? []).map((f) => (
-            <button type="button" key={f.id} className={breadcrumb[0]?.id === f.id && !searching ? "is-current" : ""} onClick={() => { setQuery(""); openFolder(f.id); }}
+            <button type="button" key={f.id} className={`${breadcrumb[0]?.id === f.id && !searching ? "is-current" : ""} ${dropFolder === f.id ? "is-drop" : ""}`} onClick={() => { setQuery(""); openFolder(f.id); }}
               onDragOver={(e) => allowFolderDrop(e, f.id)} onDragLeave={() => setDropFolder((cur) => (cur === f.id ? null : cur))} onDrop={(e) => onFolderDrop(e, f.id)}>
               <FolderIcon name={f.name} /> <span>{f.name}</span>
             </button>
@@ -541,7 +541,7 @@ export function FilesPage() {
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[70] flex justify-center px-4">
           <div className="panel flex items-center gap-2 px-4 py-2.5 text-sm">
             <FolderInput className="h-4 w-4 text-accent2" />
-            <span className="font-medium text-white">Drop on a folder{subfolders.length ? "" : " (or the Library breadcrumb)"} to move {dragging === 1 ? "this file" : `${dragging} files`}</span>
+            <span className="font-medium text-white">Drop on a folder or a sidebar folder to move {dragging === 1 ? "this file" : `${dragging} files`}</span>
           </div>
         </div>
       ) : null}

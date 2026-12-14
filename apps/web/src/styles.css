@@ -1600,3 +1600,8 @@ body {
   .files-main:has(.files-list.is-grid) > .files-statusbar { display: flex !important; }
 }
 @media (max-width: 1023px) { .finder-nav .files-view-toggle { display: none !important; } }
+@media (min-width: 1024px) {
+  .app-window.is-zoomed { top: 46px !important; height: calc(100dvh - 46px - 92px) !important; }
+  .files-sidebar button.is-drop { background: #2563eb !important; color: #fff; box-shadow: 0 0 0 2px rgba(37,99,235,.35); }
+  .files-sidebar button.is-drop svg { color: #fff; }
+}

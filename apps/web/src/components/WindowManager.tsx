@@ -26,7 +26,7 @@ type State = { wins: Win[] }; // array order is stacking order: last is on top
 
 const GEOMETRY_KEY = (id: AppId) => `awosanmo-window-${id}`;
 const SESSION_KEY = "awosanmo-open-windows";
-const MENU_BAR = 34, DOCK_SPACE = 96;
+const MENU_BAR = 46, DOCK_SPACE = 96;
 
 function defaultGeometry(id: AppId, index: number) {
   const vw = window.innerWidth, vh = window.innerHeight;
