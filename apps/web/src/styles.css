@@ -1630,3 +1630,12 @@ body {
 .appearance-swatch { width: 14px; height: 14px; border-radius: 4px; border: 1px solid rgba(0,0,0,.2); }
 .appearance-swatch.is-light { background: linear-gradient(135deg,#fff 50%,#e5e5ea 50%); }
 .appearance-swatch.is-dark { background: linear-gradient(135deg,#3a3a3c 50%,#1c1c1e 50%); }
+/* Desktop dark mode: menu bar, dock and desktop widgets go dark too (they stayed light before). */
+@media (min-width: 1024px) {
+  :root[data-theme="dark"] .os-menubar { background: rgba(30,30,32,.62) !important; color: #f5f5f7 !important; border-color: rgba(255,255,255,.08) !important; }
+  :root[data-theme="dark"] .os-menubar * { color: inherit; }
+  :root[data-theme="dark"] .os-dock { background: rgba(40,40,44,.55) !important; border-color: rgba(255,255,255,.14) !important; }
+  :root[data-theme="dark"] .desktop-utilities { background: rgba(30,30,32,.62) !important; border-color: rgba(255,255,255,.1) !important; color: #f5f5f7; }
+  :root[data-theme="dark"] .desktop-utilities .storage-quota { border-color: transparent !important; }
+  :root[data-theme="dark"] .desktop-utilities .storage-free, :root[data-theme="dark"] .desktop-utilities .text-slate-400 { color: #a1a1a6 !important; }
+}
