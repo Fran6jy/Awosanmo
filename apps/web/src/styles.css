@@ -1409,3 +1409,15 @@ body {
 :root[data-theme="dark"] .music-queue-row [class*="emerald"], :root[data-theme="dark"] .music-queue-row .is-done { color: #30d158 !important; border-color: rgba(48,209,88,.35) !important; background: rgba(48,209,88,.14) !important; }
 :root[data-theme="dark"] .music-chip.music-ok { color: #30d158 !important; border-color: rgba(48,209,88,.35) !important; background: rgba(48,209,88,.14) !important; }
 @media (max-width: 1023px) { .desktop-shortcut > span:last-child { color: #fff !important; font-weight: 600; text-shadow: 0 1px 2px rgba(0,0,0,.75), 0 0 8px rgba(0,0,0,.45); } }
+/* Phone lock screen: iOS layout. Clock up top, unlock controls at the bottom over a soft dark fade. */
+@media (max-width: 760px) {
+  .lock-screen { background-position: 54% center !important; }
+  .lock-screen::after { content: ""; position: fixed; inset: 45% 0 0; z-index: 0; pointer-events: none; background: linear-gradient(to bottom, transparent, rgba(0,0,0,.55) 45%, rgba(0,0,0,.72)); }
+  .lock-panel { position: fixed !important; left: 0; right: 0; bottom: calc(28px + env(safe-area-inset-bottom)); z-index: 1; margin: 0 auto !important; width: min(340px, calc(100% - 40px)) !important; }
+  .lock-avatar { width: 56px !important; height: 56px !important; font-size: 24px !important; }
+  .lock-heading, .lock-hint, .lock-link, .lock-clock { text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+  .lock-hint { color: rgba(255,255,255,.85) !important; }
+  .lock-field { background: rgba(30,30,32,.55) !important; border-color: rgba(255,255,255,.22) !important; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); }
+  .lock-field input::placeholder { color: rgba(255,255,255,.7); }
+  .lock-link { color: rgba(255,255,255,.9) !important; }
+}
