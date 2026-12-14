@@ -165,7 +165,7 @@ export function Dashboard() {
     <Shell>
       <section className="desktop-stage">
         <div className="desktop-shortcuts" aria-label="Quick actions">
-          <Link to="/files" className="desktop-shortcut">
+          <Link to="/files" className="desktop-shortcut ios-only">
             <span className="shortcut-icon has-app-icon"><AppIcon name="files" /></span><span>Files</span>
           </Link>
           <a href="#transfers" className="desktop-shortcut">
@@ -177,7 +177,7 @@ export function Dashboard() {
           <Link to="/music" className="desktop-shortcut ios-only">
             <span className="shortcut-icon has-app-icon"><AppIcon name="music" /></span><span>Music</span>
           </Link>
-          <Link to="/system" className="desktop-shortcut">
+          <Link to="/system" className="desktop-shortcut ios-only">
             <span className="shortcut-icon has-app-icon"><AppIcon name="system" /></span><span>System</span>
           </Link>
         </div>
@@ -206,7 +206,6 @@ export function Dashboard() {
           <span><b>{stats.active}</b> active</span>
           <span><b>{fmt(stats.down)}/s</b> down</span>
           <span><b>{fmt(stats.up)}/s</b> up</span>
-          <span><b>{fmt(stats.stored)}</b> stored</span>
         </div>
       </section>
 

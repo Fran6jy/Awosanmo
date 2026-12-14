@@ -1465,3 +1465,28 @@ body {
 .os-desktop, body { background-size: cover !important; background-position: 54% 58% !important; background-repeat: no-repeat !important; background-attachment: fixed; }
 @media (max-width: 1023px) { .os-desktop, body { background-attachment: scroll; background-position: 54% center !important; } }
 @media (min-width: 1024px) { .os-desktop, body { background-position: 54% 8% !important; } }
+/* ---------- Multitasking desktop: app windows ---------- */
+.app-window-loading { flex: 1; }
+.app-window.is-minimized { display: none !important; }
+@media (min-width: 1024px) {
+  .window-layer { position: fixed; inset: 0; z-index: 20; pointer-events: none; }
+  .app-window { position: absolute; display: flex; flex-direction: column; pointer-events: auto; border-radius: 14px; box-shadow: 0 22px 60px -18px rgba(0,0,0,.45), 0 0 0 .5px rgba(0,0,0,.18); animation: window-open .2s cubic-bezier(.2,.8,.2,1) both; }
+  .app-window:not(.is-focused) { box-shadow: 0 12px 34px -16px rgba(0,0,0,.35), 0 0 0 .5px rgba(0,0,0,.14); }
+  .app-window:not(.is-focused) .window-controls button { background: #cfd1d4 !important; }
+  :root[data-theme="dark"] .app-window:not(.is-focused) .window-controls button { background: #55575c !important; }
+  .app-window.is-zoomed { left: 6px !important; top: 38px !important; width: calc(100vw - 12px) !important; height: calc(100dvh - 38px - 92px) !important; }
+  /* Page content fills its window and scrolls inside it. */
+  .app-window > .music-window, .app-window > .settings-window { flex: 1; width: 100% !important; max-width: none !important; height: 100% !important; max-height: none !important; min-height: 0 !important; margin: 0 !important; }
+  .app-window > section, .app-window > div:not(.win-resize):not(.app-window-loading) { max-width: none !important; width: 100% !important; margin: 0 !important; }
+  .app-window-files > .finder-content { flex: 1; min-height: 0; overflow: auto; border-radius: 0 0 14px 14px; }
+  .app-window-files > .finder-selection { flex: 0 0 auto; }
+  .app-window .win-resize { display: block; position: absolute; z-index: 40; }
+  .app-window.is-closing { transition: opacity .15s ease, transform .15s ease; opacity: 0; transform: scale(.96); }
+  .app-window.is-minimizing { transition: transform .36s cubic-bezier(.5,0,.75,0), opacity .36s ease-in; transform-origin: 50% 100%; transform: translateY(60vh) scale(.06, .03); opacity: .15; }
+}
+/* Phones and tablets: one app at a time, full screen; the rest stay alive in the background. */
+@media (max-width: 1023px) {
+  .app-window:not(.is-focused) { display: none !important; }
+  .app-focused .desktop-stage, .app-focused .desktop-utilities { display: none !important; }
+  .app-window { animation: ios-push .28s cubic-bezier(.2,.8,.2,1) both; }
+}

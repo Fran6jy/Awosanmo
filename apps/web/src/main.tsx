@@ -21,9 +21,6 @@ const Login = lazy(() => import("./pages/Login").then((module) => ({ default: mo
 const Player = lazy(() => import("./pages/Player").then((module) => ({ default: module.Player })));
 const FileViewer = lazy(() => import("./pages/FileViewer").then((module) => ({ default: module.FileViewer })));
 const TorrentDetail = lazy(() => import("./pages/TorrentDetail").then((module) => ({ default: module.TorrentDetail })));
-const FilesPage = lazy(() => import("./pages/FilesPage").then((module) => ({ default: module.FilesPage })));
-const SystemPage = lazy(() => import("./pages/SystemPage").then((module) => ({ default: module.SystemPage })));
-const MusicPage = lazy(() => import("./pages/MusicPage").then((module) => ({ default: module.MusicPage })));
 
 function Page({ children }: { children: React.ReactNode }) {
   const { pathname } = useLocation();
@@ -34,10 +31,9 @@ function Page({ children }: { children: React.ReactNode }) {
 
 const queryClient = new QueryClient();
 const router = createBrowserRouter([
-  { path: "/", element: <Page><Dashboard /></Page> },
-  { path: "/files", element: <Page><FilesPage /></Page> },
-  { path: "/system", element: <Page><SystemPage /></Page> },
-  { path: "/music", element: <Page><MusicPage /></Page> },
+  // One desktop for "/" and every app: it stays mounted while you switch apps, so open windows
+  // (and whatever Music is playing) carry on. The path only says which window has focus.
+  { element: <Page><Dashboard /></Page>, children: [{ path: "/" }, { path: "/files" }, { path: "/system" }, { path: "/music" }] },
   { path: "/login", element: <Page><Login /></Page> },
   { path: "/lock", element: <Page><Login /></Page> },
   { path: "/torrents/:id", element: <Page><TorrentDetail /></Page> },

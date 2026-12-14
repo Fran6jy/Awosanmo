@@ -1,10 +1,11 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Files, HardDrive, LayoutGrid, Music2, Search, Server, Upload, X } from "lucide-react";
+import { Files, HardDrive, Music2, Search, Server, Upload, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { AppIcon, type AppIconName } from "./AppIcon";
+import { appFromPath, InWindowContext, useFocusedWindowCommands, useWindowActions, useWindows, WindowLayer } from "./WindowManager";
 import { AnimatePresence, motion } from "framer-motion";
-import type { CSSProperties, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CommandPalette } from "./CommandPalette";
@@ -141,7 +142,6 @@ function StorageQuota() {
 }
 
 const NAV: { icon: typeof Files; href: string; label: string }[] = [
-  { icon: LayoutGrid, href: "/", label: "Dashboard" },
   { icon: Files, href: "/files", label: "Files" },
   { icon: Music2, href: "/music", label: "Music" },
   { icon: Server, href: "/system", label: "System" },
@@ -151,21 +151,23 @@ const DOCK_ICONS: Record<string, AppIconName> = { Dashboard: "dashboard", Files:
 
 function DesktopDock() {
   const { pathname } = useLocation();
-  const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
+  const { wins } = useWindows();
+  const focused = appFromPath(pathname);
   return (
     <nav className="os-dock fixed bottom-3 left-1/2 z-40 hidden -translate-x-1/2 items-end gap-2 px-3 py-2 lg:flex" aria-label="Applications">
-      <Link to="/" aria-label="Awosanmo dashboard" title="Awosanmo" className="dock-app dock-home"><Logo className="h-11 w-11" rounded="rounded-[12px]" /></Link>
+      <Link to="/" aria-label="Show the desktop" title="Desktop" className="dock-app dock-home"><Logo className="h-11 w-11" rounded="rounded-[12px]" /></Link>
       <span className="mx-0.5 h-9 w-px bg-white/15" aria-hidden="true" />
         {NAV.map(({ href, label }) => {
-          const active = isActive(href);
+          const id = appFromPath(href);
+          const open = wins.some(w => w.id === id);
           return (
             <Link
               key={href} to={href} aria-label={label} title={label}
-              className={`dock-app dock-${label.toLowerCase()} group ${active ? "is-active" : ""}`}
+              className={`dock-app dock-${label.toLowerCase()} group ${focused === id ? "is-active" : ""}`}
             >
               <AppIcon name={DOCK_ICONS[label] ?? "dashboard"} />
               <span className="dock-tooltip">{label}</span>
-              {active && <span className="dock-dot" />}
+              {open && <span className="dock-dot" />}
             </Link>
           );
         })}
@@ -178,19 +180,16 @@ function DesktopDock() {
  * the dock, green zooms every window to fill the screen (remembered) and back.
  */
 const ZOOM_KEY = "awosanmo-window-zoom";
-if (typeof document !== "undefined" && localStorage.getItem(ZOOM_KEY) === "1") document.documentElement.classList.add("windows-zoomed");
+localStorage.removeItem(ZOOM_KEY); // zoom is per window now (see WindowManager)
 export function WindowControls() {
   const navigate = useNavigate();
+  const actions = useWindowActions();
   const leave = (kind: "close" | "minimize") => {
-    const main = document.querySelector("main");
-    document.documentElement.classList.add(kind === "close" ? "window-closing" : "window-minimizing");
-    window.setTimeout(() => {
-      document.documentElement.classList.remove("window-closing", "window-minimizing");
-      navigate("/");
-    }, kind === "close" ? 160 : 380);
-    if (!main) navigate("/");
+    if (actions) return kind === "close" ? actions.close() : actions.minimize();
+    navigate("/");
   };
   const zoom = () => {
+    if (actions) return actions.zoom();
     const on = document.documentElement.classList.toggle("windows-zoomed");
     localStorage.setItem(ZOOM_KEY, on ? "1" : "0");
   };
@@ -203,85 +202,6 @@ export function WindowControls() {
   );
 }
 
-
-/**
- * macOS window behaviour on desktop: drag a window by its title bar, resize it from its edges and
- * corners, double-click the title bar to zoom. Position and size are remembered per app.
- */
-type Frame = { x: number; y: number; w?: number; h?: number };
-function useWindowFrame(key: string | null) {
-  const ref = useRef<HTMLElement>(null);
-  const storageKey = key ? `awosanmo-window-${key}` : null;
-  const [frame, setFrame] = useState<Frame>(() => {
-    try { return (storageKey && JSON.parse(localStorage.getItem(storageKey) ?? "null")) || { x: 0, y: 0 }; } catch { return { x: 0, y: 0 }; }
-  });
-  useEffect(() => {
-    try { setFrame((storageKey && JSON.parse(localStorage.getItem(storageKey) ?? "null")) || { x: 0, y: 0 }); } catch { setFrame({ x: 0, y: 0 }); }
-  }, [storageKey]);
-  const save = (next: Frame) => { setFrame(next); if (storageKey) localStorage.setItem(storageKey, JSON.stringify(next)); };
-  const desktop = () => window.matchMedia("(min-width: 1024px)").matches && !document.documentElement.classList.contains("windows-zoomed");
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || !storageKey) return;
-    const onDown = (event: PointerEvent) => {
-      if (event.button !== 0 || !desktop()) return;
-      const target = event.target as HTMLElement;
-      const handle = target.closest<HTMLElement>("[data-resize]");
-      const bar = !handle && target.closest(".finder-titlebar") && !target.closest("button,a,input,select,textarea,form,[role=tab]");
-      if (!handle && !bar) return;
-      event.preventDefault();
-      const start = { px: event.clientX, py: event.clientY, ...frame };
-      const rect = el.getBoundingClientRect();
-      const baseW = frame.w ?? rect.width, baseH = frame.h ?? rect.height;
-      const dir = handle?.dataset.resize ?? "";
-      let next: Frame = frame;
-      document.documentElement.classList.add(handle ? "window-resizing" : "window-dragging");
-      const onMove = (move: PointerEvent) => {
-        const dx = move.clientX - start.px, dy = move.clientY - start.py;
-        if (!handle) {
-          // Keep the title bar on screen, below the menu bar.
-          const y = Math.max(start.y + dy, -rect.top + 34);
-          next = { ...frame, x: start.x + dx, y: Math.min(y, start.y + window.innerHeight - rect.top - 60) };
-        } else {
-          let { x, y } = start; let w = baseW, h = baseH;
-          if (dir.includes("e")) w = baseW + dx;
-          if (dir.includes("s")) h = baseH + dy;
-          if (dir.includes("w")) w = baseW - dx;
-          if (dir.includes("n")) h = baseH - dy;
-          w = Math.max(520, Math.min(w, window.innerWidth - 24));
-          h = Math.max(360, Math.min(h, window.innerHeight - 60));
-          // main is centred, so widening by d moves each edge by d/2: shift to keep the far edge put.
-          if (dir.includes("e")) x = start.x + (w - baseW) / 2;
-          if (dir.includes("w")) x = start.x - (w - baseW) / 2;
-          if (dir.includes("n")) y = start.y - (h - baseH);
-          next = { x, y, w, h };
-        }
-        setFrame(next);
-      };
-      const onUp = () => {
-        document.documentElement.classList.remove("window-resizing", "window-dragging");
-        window.removeEventListener("pointermove", onMove); window.removeEventListener("pointerup", onUp);
-        save(next);
-      };
-      window.addEventListener("pointermove", onMove); window.addEventListener("pointerup", onUp);
-    };
-    const onDouble = (event: MouseEvent) => {
-      const target = event.target as HTMLElement;
-      if (!target.closest(".finder-titlebar") || target.closest("button,a,input,select,textarea,form")) return;
-      const on = document.documentElement.classList.toggle("windows-zoomed");
-      localStorage.setItem("awosanmo-window-zoom", on ? "1" : "0");
-    };
-    el.addEventListener("pointerdown", onDown); el.addEventListener("dblclick", onDouble);
-    return () => { el.removeEventListener("pointerdown", onDown); el.removeEventListener("dblclick", onDouble); };
-  });
-
-  const sized = Boolean(frame.w || frame.h);
-  const style = storageKey ? ({ "--win-x": `${frame.x}px`, "--win-y": `${frame.y}px`, ...(frame.w ? { "--win-w": `${frame.w}px` } : {}), ...(frame.h ? { "--win-h": `${frame.h}px` } : {}) } as CSSProperties) : undefined;
-  return { ref, style, sized };
-}
-
-const RESIZE_HANDLES = ["n", "e", "s", "w", "ne", "nw", "se", "sw"];
 
 type MenuEntry = { label: string; shortcut?: string; onSelect: () => void } | "divider";
 function MenuBarMenu({ label, bold, entries }: { label: ReactNode; bold?: boolean; entries: MenuEntry[] }) {
@@ -317,6 +237,7 @@ function MenuBarClock() {
 function MenuBar() {
   const { pathname } = useLocation();
   const nav = useNavigate();
+  const windowCommands = useFocusedWindowCommands();
   const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Finder";
   const openSearch = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
   const toggleTheme = () => {
@@ -342,7 +263,7 @@ function MenuBar() {
           { label: "Lock Screen", shortcut: "⌃⌘Q", onSelect: () => { localStorage.setItem("awosanmo-locked", "1"); sessionStorage.setItem("awosanmo-lock-return", pathname); nav("/lock"); } },
           { label: "Log Out…", shortcut: "⇧⌘Q", onSelect: () => logout() },
         ]} />
-        <MenuBarMenu label={page} bold entries={[{ label: `About ${page}`, onSelect: () => nav("/system") }, "divider", { label: "Close Window", shortcut: "⌘W", onSelect: () => nav("/") }]} />
+        <MenuBarMenu label={page} bold entries={[{ label: `About ${page}`, onSelect: () => nav("/system") }, "divider", { label: "Minimise", shortcut: "⌘M", onSelect: windowCommands.minimize }, { label: "Close Window", shortcut: "⌘W", onSelect: windowCommands.close }]} />
         <MenuBarMenu label="File" entries={[{ label: "Open Files", onSelect: () => nav("/files") }, { label: "Open Music", onSelect: () => nav("/music") }]} />
         <MenuBarMenu label="Go" entries={go} />
         <MenuBarMenu label="Help" entries={[{ label: "Search…", shortcut: "⌘K", onSelect: openSearch }]} />
@@ -417,10 +338,15 @@ export function useWallpaper() {
 }
 
 export function Shell({ children }: { children: ReactNode }) {
+  // Inside a desktop window a page renders just its content; the desktop around it already exists.
+  if (useContext(InWindowContext)) return <>{children}</>;
+  return <DesktopShell>{children}</DesktopShell>;
+}
+
+function DesktopShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
-  const home = pathname === "/";
-  const files = pathname.startsWith("/files") || pathname.startsWith("/music") || pathname.startsWith("/system");
-  const windowFrame = useWindowFrame(files ? pathname.split("/")[1] : null);
+  // The desktop, and every app route (whose app opens as a window on it).
+  const home = pathname === "/" || appFromPath(pathname) !== null;
   const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Awosanmo";
   const [wallpaper, setWallpaper] = useState<string | null | undefined>(cachedWallpaper);
   const refreshWallpaper = useCallback(async () => {
@@ -444,15 +370,13 @@ export function Shell({ children }: { children: ReactNode }) {
       <DesktopDock />
       <MobileNav />
       <TorrentFilePickerHost />
-      <main ref={windowFrame.ref} style={windowFrame.style} className={`min-w-0 px-3 pb-24 pt-3 sm:px-4 lg:mx-auto lg:max-w-[1600px] lg:px-6 lg:pb-28 lg:pt-12 ${home ? "desktop-main" : ""} ${files ? `os-window-frame os-window-${pathname.split("/")[1]}` : ""} ${windowFrame.sized ? "win-sized" : ""}`}>
-        {files && RESIZE_HANDLES.map(dir => <span key={dir} data-resize={dir} className={`win-resize win-resize-${dir}`} aria-hidden="true" />)}
+      <main className={`min-w-0 px-3 pb-24 pt-3 sm:px-4 lg:mx-auto lg:max-w-[1600px] lg:px-6 lg:pb-28 lg:pt-12 ${home ? "desktop-main" : ""}`}>
         {home ? (
           <header className="desktop-utilities">
             <StorageQuota />
             <CommandPalette showTrigger={false} />
-            <ThemeToggle />
           </header>
-        ) : files ? null : (
+        ) : (
           <header className="os-window glass mb-4 overflow-hidden sm:mb-5">
             <div className="window-titlebar flex min-h-12 items-center gap-3 px-4">
               <WindowControls />
@@ -469,6 +393,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </header>
         )}
         {children}
+        {home && <WindowLayer />}
       </main>
     </div>
     </WallpaperContext.Provider>

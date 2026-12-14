@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ChevronRight, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { Shell, WindowControls } from "../components/Shell";
@@ -25,6 +25,9 @@ export function FilesPage() {
   const [remoteUrl, setRemoteUrl] = useState("");
   const [mobileUrlOpen, setMobileUrlOpen] = useState(false);
   const [folderId, setFolderId] = useState(() => new URLSearchParams(window.location.search).get("folderId") || "root");
+  // Files stays open in its window, so follow later "Show in Files" links too, not just the first one.
+  const { search: locationSearch } = useLocation();
+  useEffect(() => { const next = new URLSearchParams(locationSearch).get("folderId"); if (next) setFolderId(next); }, [locationSearch]);
   const [renaming, setRenaming] = useState<FileRow | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   // iOS-style Select mode on phones: checkboxes and the selection bar only appear after tapping Select.
@@ -203,6 +206,10 @@ export function FilesPage() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // Only when Files is the focused window and you're not typing somewhere.
+      if (!window.location.pathname.startsWith("/files")) return;
+      const typing = (e.target as HTMLElement | null)?.closest?.("input, textarea, select, [contenteditable=true]");
+      if (typing) return;
       if ((e.key === "Delete" || e.key === "Backspace") && selected.size && !renaming) {
         e.preventDefault();
         setConfirmDel({ ids: Array.from(selected), label: `${selected.size} file${selected.size === 1 ? "" : "s"}` });
