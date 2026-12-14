@@ -1,4 +1,8 @@
-import { rankFiles, tokenize } from "../files/fuzzySearch.js";
+import { scoreFile, tokenize } from "../files/fuzzySearch.js";
+
+// Karaoke, covers and tribute versions sink below the real song unless asked for.
+const KNOCKOFF = /karaoke|instrumental|tribute|originally performed|made famous|in the style of|cover version|backing track|\(cover\)|8-bit|lullaby/i;
+const KNOCKOFF_WORDS = new Set(["karaoke", "instrumental", "tribute", "cover", "covers", "lullaby", "remix"]);
 import type { TrackMetadata } from "./types.js";
 
 type DeezerTrack = { title?: string; artist?: { name?: string }; album?: { title?: string; cover_medium?: string; cover_xl?: string; cover_big?: string }; duration?: number; isrc?: string; link?: string; track_position?: number; disk_number?: number; release_date?: string };
@@ -43,8 +47,19 @@ export async function searchCatalog(query: string): Promise<TrackMetadata[]> {
     if (list.status !== "fulfilled") continue;
     for (const t of list.value) { const k = key(t); if (!seen.has(k)) { seen.add(k); merged.push(t); } }
   }
-  const rows = merged.map(t => ({ t, name: `${t.title} ${t.artists.join(" ")}`, path: t.album, media_kind: null }));
-  const ranked = rankFiles(rows, cleaned, 50);
-  const rankedSet = new Set(ranked);
-  return [...ranked, ...rows.filter(r => !rankedSet.has(r))].slice(0, 40).map(r => r.t);
+  const words = tokenize(cleaned);
+  const wantsKnockoff = words.some(w => KNOCKOFF_WORDS.has(w));
+  const scored = merged.map((t, index) => {
+    let score = scoreFile(words, { name: `${t.title} ${t.artists.join(" ")}`, path: t.album });
+    if (score > 0) {
+      // Fewer title words the query didn't ask for = closer to the real song.
+      const extra = tokenize(t.title).filter(w => !words.some(q => w.startsWith(q) || q.startsWith(w))).length;
+      score -= Math.min(extra, 8) * 0.6;
+      if (!wantsKnockoff && KNOCKOFF.test(`${t.title} ${t.album} ${t.artists.join(" ")}`)) score -= 15;
+    }
+    return { t, index, score };
+  });
+  const hits = scored.filter(r => r.score > 0).sort((x, y) => y.score - x.score || x.index - y.index);
+  const rest = scored.filter(r => r.score <= 0).sort((x, y) => Number(x.score < -1) - Number(y.score < -1) || x.index - y.index);
+  return [...hits, ...rest].slice(0, 40).map(r => r.t);
 }
