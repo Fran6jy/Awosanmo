@@ -1312,3 +1312,14 @@ body {
   .desktop-shortcut > span:last-child { max-width: 76px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 }
 @media (min-width: 1024px) { .settings-sidebar .ios-signout, .settings-sidebar .ios-chevron { display: none !important; } }
+/* iOS home screen: icons only, no utility chrome; search sits above the tab bar like iOS Spotlight. */
+@media (max-width: 1023px) {
+  .desktop-utilities { display: none !important; }
+  .desktop-shortcuts { margin-top: calc(24px + env(safe-area-inset-top)) !important; }
+  .desktop-command { position: fixed !important; inset: auto 16px calc(74px + env(safe-area-inset-bottom)) !important; width: auto !important; z-index: 30; }
+  .spotlight { height: 40px; border-radius: 20px; padding: 0 6px 0 14px; background: rgba(250,250,252,.62); }
+  .spotlight input { font-size: 15px; }
+  .spotlight-upload, .spotlight-go { height: 30px; border-radius: 15px; }
+  .shortcut-icon svg { width: 30px !important; height: 30px !important; stroke-width: 2.1; }
+  :root[data-theme="dark"] .spotlight { background: rgba(40,40,44,.62); }
+}
