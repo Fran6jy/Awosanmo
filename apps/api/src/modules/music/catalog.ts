@@ -55,7 +55,10 @@ export async function searchCatalog(query: string): Promise<TrackMetadata[]> {
   const scored = merged.map((t, index) => {
     // Any track matching every word is a hit; among hits the catalogs' own popularity order
     // decides, so a misspelled cover can't beat the real song just by sharing the typo.
-    let score = scoreFile(words, { name: `${t.title} ${t.artists.join(" ")}`, path: t.album }) > 0 ? 20 - Math.min(index, 40) * 0.12 : 0;
+    const name = `${t.title} ${t.artists.join(" ")}`;
+    // Title + artist matching every word beats needing the album to match.
+    const tier = scoreFile(words, { name }) > 0 ? 30 : scoreFile(words, { name, path: t.album }) > 0 ? 20 : 0;
+    let score = tier ? tier - Math.min(index, 40) * 0.12 : 0;
     if (score > 0) {
       // Fewer title words the query didn't ask for = closer to the real song.
       const extra = tokenize(t.title).filter(w => !words.some(q => w.startsWith(q) || q.startsWith(w))).length;
