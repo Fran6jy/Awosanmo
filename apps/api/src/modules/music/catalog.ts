@@ -43,14 +43,19 @@ export async function searchCatalog(query: string): Promise<TrackMetadata[]> {
   const [a, b] = await Promise.allSettled([deezer(cleaned), itunes(cleaned)]);
   const merged: TrackMetadata[] = [];
   const seen = new Set<string>();
-  for (const list of [a, b]) {
-    if (list.status !== "fulfilled") continue;
-    for (const t of list.value) { const k = key(t); if (!seen.has(k)) { seen.add(k); merged.push(t); } }
+  const lists = [a, b].map(r => r.status === "fulfilled" ? r.value : []);
+  for (let i = 0; i < Math.max(...lists.map(l => l.length)); i++) {
+    for (const list of lists) {
+      const t = list[i];
+      if (t) { const k = key(t); if (!seen.has(k)) { seen.add(k); merged.push(t); } }
+    }
   }
   const words = tokenize(cleaned);
   const wantsKnockoff = words.some(w => KNOCKOFF_WORDS.has(w));
   const scored = merged.map((t, index) => {
-    let score = scoreFile(words, { name: `${t.title} ${t.artists.join(" ")}`, path: t.album });
+    // Any track matching every word is a hit; among hits the catalogs' own popularity order
+    // decides, so a misspelled cover can't beat the real song just by sharing the typo.
+    let score = scoreFile(words, { name: `${t.title} ${t.artists.join(" ")}`, path: t.album }) > 0 ? 20 - Math.min(index, 40) * 0.12 : 0;
     if (score > 0) {
       // Fewer title words the query didn't ask for = closer to the real song.
       const extra = tokenize(t.title).filter(w => !words.some(q => w.startsWith(q) || q.startsWith(w))).length;
