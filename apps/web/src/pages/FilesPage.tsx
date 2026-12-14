@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronDown, ChevronRight, LayoutGrid, List as ListIcon, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, ArrowUpDown, CheckSquare, ChevronDown, ChevronRight, LayoutGrid, List as ListIcon, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { Shell, WindowControls } from "../components/Shell";
 import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
 import { pushToast } from "../components/Toast";
@@ -169,6 +169,26 @@ export function FilesPage() {
     } catch (e) {
       pushToast({ type: "error", title: "Could not create link", body: (e as Error).message.slice(0, 120) });
     }
+  }
+
+  // Right-click on empty space: Finder-style background menu instead of the browser's own.
+  function openBackgroundMenu(e: React.MouseEvent) {
+    if ((e.target as HTMLElement).closest(".files-file-row, .files-folder-row, input, textarea")) return;
+    e.preventDefault();
+    const items: MenuItem[] = [
+      { label: "New Folder", icon: FolderPlus, disabled: searching, onClick: () => { const n = prompt("New folder name"); if (n?.trim()) createFolder.mutate(n.trim()); } },
+      { label: "Upload Files…", icon: Upload, onClick: () => fileInput.current?.click() },
+      { label: "Upload Folder…", icon: FolderUp, disabled: searching, onClick: () => folderInput.current?.click() },
+    ];
+    if (clipboard) items.push({ label: "Paste", icon: ClipboardPaste, onClick: pasteClipboard });
+    items.push("divider",
+      { label: view === "grid" ? "View as List" : "View as Icons", icon: view === "grid" ? ListIcon : LayoutGrid, onClick: () => setView(view === "grid" ? "list" : "grid") },
+      { label: `Sort by Name${sort.key === "name" ? " ✓" : ""}`, icon: ArrowUpDown, onClick: () => setSort({ key: "name", dir: 1 }) },
+      { label: `Sort by Date Added${sort.key === "date" ? " ✓" : ""}`, icon: ArrowUpDown, onClick: () => setSort({ key: "date", dir: -1 }) },
+      { label: `Sort by Size${sort.key === "size" ? " ✓" : ""}`, icon: ArrowUpDown, onClick: () => setSort({ key: "size", dir: -1 }) },
+    );
+    if (rows.length) items.push("divider", { label: "Select All", icon: CheckSquare, onClick: () => setSelected(new Set(rows.map((f) => f.id))) });
+    setMenu({ x: e.clientX, y: e.clientY, items });
   }
 
   function openFileMenu(e: React.MouseEvent, file: FileRow) {
@@ -496,7 +516,7 @@ export function FilesPage() {
             </button>
           ))}
         </aside>
-        <div className="files-main" onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
+        <div className="files-main" onContextMenu={openBackgroundMenu} onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
         <div className="files-columns" role="row">
           {([["name", "Name"], ["date", "Date Added"], ["size", "Size"], ["kind", "Kind"]] as [SortKey, string][]).map(([key, label]) => (
             <button type="button" key={key} onClick={() => sortBy(key)} className={`files-h-${key} ${sort.key === key ? "is-sorted" : ""}`} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
