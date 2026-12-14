@@ -238,7 +238,7 @@ function MenuBar() {
   const { pathname } = useLocation();
   const nav = useNavigate();
   const windowCommands = useFocusedWindowCommands();
-  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : pathname.startsWith("/view/") ? "Preview" : "Finder";
+  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "Settings" : pathname.startsWith("/view/") ? "Preview" : "Finder";
   const openSearch = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
   const toggleTheme = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
@@ -347,7 +347,7 @@ function DesktopShell({ children }: { children: ReactNode }) {
   const { pathname } = useLocation();
   // The desktop, and every app route (whose app opens as a window on it).
   const home = pathname === "/" || appFromPath(pathname) !== null;
-  const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Awosanmo";
+  const title = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "Settings" : "Awosanmo";
   const [wallpaper, setWallpaper] = useState<string | null | undefined>(cachedWallpaper);
   const refreshWallpaper = useCallback(async () => {
     const response = await authenticatedFetch("/api/account/wallpaper", { cache: "no-store" });

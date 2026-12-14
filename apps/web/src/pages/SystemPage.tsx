@@ -2,7 +2,6 @@ import { Navigate } from "react-router-dom";
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, Copy, HardDrive, Image, KeyRound, Radio, RotateCcw, Server, Smartphone, Upload } from "lucide-react";
-import { ThemeToggle } from "../components/ThemeToggle";
 import { Shell, useWallpaper, WindowControls } from "../components/Shell";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { api, authenticatedFetch, logout, token } from "../lib/api";
@@ -77,7 +76,7 @@ export function SystemPage() {
           <div className="settings-pane">
             {section === "appearance" && <>
               <AppearanceSettings />
-              <Group title="Theme"><Row label="Appearance" value={<ThemeToggle />} /></Group>
+              <Group title="Theme"><Row label="Appearance" value={<AppearancePicker />} /></Group>
             </>}
             {section === "security" && <>
               <Group title="Change password">
@@ -237,5 +236,25 @@ function AppearanceSettings() {
         <button type="button" onClick={() => void reset()} disabled={saving || !wallpaper} className="btn-ghost min-h-11"><RotateCcw className="h-4 w-4" /> Reset</button>
       </div>
     </section>
+  );
+}
+
+/** macOS-style Light / Dark segmented control. */
+function AppearancePicker() {
+  const [theme, setTheme] = useState<"light" | "dark">(() => (document.documentElement.dataset.theme === "dark" ? "dark" : "light"));
+  function choose(next: "light" | "dark") {
+    setTheme(next);
+    document.documentElement.dataset.theme = next;
+    localStorage.setItem("theme", next);
+    localStorage.setItem("awosanmo-macos-theme", next);
+  }
+  return (
+    <div className="appearance-segmented" role="radiogroup" aria-label="Appearance">
+      {(["light", "dark"] as const).map((mode) => (
+        <button key={mode} type="button" role="radio" aria-checked={theme === mode} className={theme === mode ? "is-on" : ""} onClick={() => choose(mode)}>
+          <span className={`appearance-swatch is-${mode}`} aria-hidden="true" />{mode === "light" ? "Light" : "Dark"}
+        </button>
+      ))}
+    </div>
   );
 }
