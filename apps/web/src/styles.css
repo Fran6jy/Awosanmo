@@ -1505,3 +1505,4 @@ body {
   .window-layer { z-index: 30; }
   .desktop-utilities, .desktop-status, .desktop-command, .desktop-shortcuts { z-index: 5 !important; }
 }
+@media (max-width: 1023px) { .app-window { position: static !important; width: auto !important; height: auto !important; left: auto !important; top: auto !important; } .app-window .win-resize { display: none !important; } }
