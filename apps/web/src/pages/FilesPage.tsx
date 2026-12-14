@@ -27,6 +27,9 @@ export function FilesPage() {
   const [folderId, setFolderId] = useState(() => new URLSearchParams(window.location.search).get("folderId") || "root");
   const [renaming, setRenaming] = useState<FileRow | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // iOS-style Select mode on phones: checkboxes and the selection bar only appear after tapping Select.
+  const [selectMode, setSelectMode] = useState(false);
+  useEffect(() => { document.body.classList.toggle("files-selecting", selectMode); return () => document.body.classList.remove("files-selecting"); }, [selectMode]);
   const [uploadPct, setUploadPct] = useState<number | null>(null);
   const [moveIds, setMoveIds] = useState<string[] | null>(null);
   const [moveFolderId, setMoveFolderId] = useState<string | null>(null);
@@ -336,6 +339,7 @@ export function FilesPage() {
           </div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="finder-filter" title="Filter files"><Filter className="h-4 w-4" /><select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter files by type"><option value="all">All types</option><option value="video">Videos</option><option value="audio">Audio</option><option value="image">Images</option><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="text">Text</option></select></label>
+            <button type="button" onClick={() => { if (selectMode) setSelected(new Set()); setSelectMode((on) => !on); }} className="ios-select-btn" aria-pressed={selectMode}>{selectMode ? "Done" : "Select"}</button>
             <button type="button" onClick={() => setMobileUrlOpen((open) => !open)} className="mobile-url-trigger mobile-tool" title="Add from URL" aria-label="Add from URL"><Link2 className="h-4 w-4" /></button>
             <form onSubmit={(e) => { e.preventDefault(); const url = remoteUrl.trim(); if (url) addUrl.mutate(url); }} className={`finder-url-form flex gap-2 sm:w-80 ${mobileUrlOpen ? "is-open" : ""}`}>
               <label className="relative min-w-0 flex-1">

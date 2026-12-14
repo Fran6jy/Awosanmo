@@ -1378,3 +1378,11 @@ body {
   .music-extension { border: 0 !important; border-radius: 0 !important; border-bottom: 1px solid rgba(60,60,67,.14) !important; background: transparent !important; box-shadow: none !important; padding: 11px 16px !important; }
 }
 @media (max-width: 1023px) { .finder-selection { display: none !important; } .music-queue-row .music-chip, .music-queue-row [class*="chip"] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+/* iOS Select mode for Files. */
+.ios-select-btn { display: none; }
+@media (max-width: 1023px) {
+  .ios-select-btn { display: inline-flex; align-items: center; order: 99; margin-left: auto; height: 34px; padding: 0 14px; border-radius: 17px; background: rgba(120,120,128,.14); color: #2563eb; font-size: 15px; font-weight: 600; }
+  .ios-select-btn[aria-pressed="true"] { background: #2563eb; color: #fff; }
+  body.files-selecting .finder-selection:not([aria-label]) { display: flex !important; position: sticky; top: 0; z-index: 5; }
+  body.files-selecting .finder-selection input[type="checkbox"], body.files-selecting .files-file-row > input[type="checkbox"] { display: block !important; width: 22px; height: 22px; border-radius: 50%; accent-color: #2563eb; }
+}
