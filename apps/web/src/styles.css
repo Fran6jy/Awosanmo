@@ -1599,3 +1599,4 @@ body {
   .files-list.is-grid ~ *, .files-main:has(.files-list.is-grid) > .files-columns { display: none !important; }
   .files-main:has(.files-list.is-grid) > .files-statusbar { display: flex !important; }
 }
+@media (max-width: 1023px) { .finder-nav .files-view-toggle { display: none !important; } }
