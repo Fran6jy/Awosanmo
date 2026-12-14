@@ -472,7 +472,7 @@ export function FilesPage() {
         <div className="files-main" onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
         <div className="files-columns" role="row">
           {([["name", "Name"], ["date", "Date Added"], ["size", "Size"], ["kind", "Kind"]] as [SortKey, string][]).map(([key, label]) => (
-            <button type="button" key={key} onClick={() => sortBy(key)} className={sort.key === key ? "is-sorted" : ""} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
+            <button type="button" key={key} onClick={() => sortBy(key)} className={`files-h-${key} ${sort.key === key ? "is-sorted" : ""}`} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
               {label}{sort.key === key ? <span aria-hidden="true">{sort.dir === 1 ? "⌃" : "⌄"}</span> : null}
             </button>
           ))}
@@ -499,10 +499,10 @@ export function FilesPage() {
                 <FolderIcon name={f.name} />
                 <span className="truncate font-semibold text-white">{f.name}{dropFolder === f.id ? <span className="ml-2 text-xs font-medium text-accent2">Drop to move here</span> : null}</span>
               </button>
-              <span className="files-col">{formatDate(f.created_at)}</span>
+              <span className="files-col files-date">{formatDate(f.created_at)}</span>
               <span className="files-col">--</span>
-              <span className="files-col">Folder</span>
-              <span className="files-col" />
+              <span className="files-col files-kind">Folder</span>
+              <span className="files-col files-acts" />
             </article>
           ))}
           {/* Files */}
@@ -517,9 +517,9 @@ export function FilesPage() {
                   <p className="files-subline mt-1 truncate text-xs text-slate-400">{formatBytes(file.size)} · {fileDetail(file)}</p>
                 </div>
               </div>
-              <span className="files-col">{formatDate(file.created_at)}</span>
+              <span className="files-col files-date">{formatDate(file.created_at)}</span>
               <span className="files-col">{formatBytes(file.size)}</span>
-              <span className="files-col capitalize">{previewKind(file)}</span>
+              <span className="files-col files-kind capitalize">{previewKind(file)}</span>
               <div className="file-actions flex shrink-0 gap-1 md:justify-end">
                 {canPreview(file) ? <Link to={`/view/${file.id}`} className="hidden h-10 w-10 place-items-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-stream sm:grid" aria-label="Open"><Eye className="h-4 w-4" /></Link> : null}
                 <button onClick={() => void downloadOne(file.id)} className="grid h-10 w-10 place-items-center rounded-lg text-slate-300 transition hover:bg-white/10 hover:text-white focus:outline-none focus:ring-2 focus:ring-stream" aria-label="Download"><Download className="h-4 w-4" /></button>

@@ -1582,3 +1582,11 @@ body {
   :root[data-theme="dark"] .files-list { background: #1c1c1e; }
   .files-list > * { border-color: rgba(60,60,67,.14) !important; }
 }
+@media (min-width: 1024px) {
+  .files-main { container-type: inline-size; }
+  .files-columns, .files-file-row, .files-folder-row { grid-template-columns: minmax(150px,1fr) 148px 70px 64px 64px !important; gap: 10px !important; }
+  @container (max-width: 640px) {
+    .files-columns, .files-file-row, .files-folder-row { grid-template-columns: minmax(150px,1fr) 70px !important; }
+    .files-h-date, .files-h-kind, .files-columns > span, .files-date, .files-kind, .files-acts, .files-file-row > .file-actions { display: none !important; }
+  }
+}
