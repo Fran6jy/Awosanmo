@@ -1421,3 +1421,22 @@ body {
   .lock-field input::placeholder { color: rgba(255,255,255,.7); }
   .lock-link { color: rgba(255,255,255,.9) !important; }
 }
+/* Working macOS traffic lights. */
+.window-controls button { display: grid; place-items: center; width: 12px; height: 12px; padding: 0; border: 0; border-radius: 999px; box-shadow: 0 0 0 .5px rgba(0,0,0,.28) inset; cursor: default; }
+.window-controls .wc-close { background: #ff5f57; }
+.window-controls .wc-min { background: #febc2e; }
+.window-controls .wc-zoom { background: #28c840; }
+.window-controls svg { width: 8px; height: 8px; opacity: 0; fill: none; stroke: rgba(0,0,0,.55); stroke-width: 1.4; stroke-linecap: round; }
+.window-controls .wc-zoom svg path { fill: rgba(0,0,0,.55); stroke: none; }
+.window-controls:hover svg { opacity: 1; }
+.window-controls button:active { filter: brightness(.82); }
+.window-controls button:focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
+@media (min-width: 1024px) {
+  /* Green: zoom fills the space between the menu bar and the dock. */
+  .windows-zoomed main { max-width: none !important; padding-left: 12px !important; padding-right: 12px !important; padding-top: 36px !important; }
+  .windows-zoomed .settings-window, .windows-zoomed .music-window { max-width: none !important; width: 100% !important; height: calc(100dvh - 130px) !important; max-height: none !important; margin-bottom: 0 !important; }
+  .windows-zoomed .finder-window, .windows-zoomed .finder-content { max-width: none !important; width: 100% !important; }
+  /* Red: quick fade; yellow: shrink down into the dock. */
+  .window-closing main { transition: opacity .16s ease, transform .16s ease; opacity: 0; transform: scale(.97); }
+  .window-minimizing main { transition: transform .38s cubic-bezier(.5,0,.75,0), opacity .38s ease-in; transform-origin: 50% 100%; transform: translateY(42vh) scale(.08, .04); opacity: .2; }
+}

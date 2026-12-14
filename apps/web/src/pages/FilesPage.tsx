@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowRight, ChevronRight, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
-import { Shell } from "../components/Shell";
+import { Shell, WindowControls } from "../components/Shell";
 import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
 import { pushToast } from "../components/Toast";
 import { requestTorrentFileSelection } from "../components/TorrentFilePicker";
@@ -316,7 +316,7 @@ export function FilesPage() {
     <Shell>
       <section className="finder-window files-toolbar overflow-hidden glass">
         <div className="finder-titlebar">
-          <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
+          <WindowControls />
           <strong>Files</strong>
           <span />
         </div>

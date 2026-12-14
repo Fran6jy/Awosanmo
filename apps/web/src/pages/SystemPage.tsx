@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, Copy, HardDrive, Image, KeyRound, Radio, RotateCcw, Server, Smartphone, Upload } from "lucide-react";
 import { ThemeToggle } from "../components/ThemeToggle";
-import { Shell, useWallpaper } from "../components/Shell";
+import { Shell, useWallpaper, WindowControls } from "../components/Shell";
 import { TwoFactorSettings } from "../components/TwoFactorSettings";
 import { api, authenticatedFetch, logout, token } from "../lib/api";
 import { formatBytes, formatEta } from "../lib/format";
@@ -60,7 +60,7 @@ export function SystemPage() {
     <Shell>
       <section className="settings-window glass">
         <div className="finder-titlebar settings-titlebar">
-          <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
+          <WindowControls />
           <button type="button" className="ios-back" onClick={() => setDrilled(false)} hidden={!drilled}>‹ Settings</button>
           <strong className="text-sm"><span className="settings-title-desktop">{current.label}</span><span className="settings-title-mobile">{drilled ? current.label : "Settings"}</span></strong>
           <span />

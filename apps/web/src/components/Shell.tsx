@@ -173,12 +173,32 @@ function DesktopDock() {
   );
 }
 
-function WindowControls() {
+/**
+ * macOS traffic lights that work: red closes the app back to the desktop, yellow minimises it into
+ * the dock, green zooms every window to fill the screen (remembered) and back.
+ */
+const ZOOM_KEY = "awosanmo-window-zoom";
+if (typeof document !== "undefined" && localStorage.getItem(ZOOM_KEY) === "1") document.documentElement.classList.add("windows-zoomed");
+export function WindowControls() {
+  const navigate = useNavigate();
+  const leave = (kind: "close" | "minimize") => {
+    const main = document.querySelector("main");
+    document.documentElement.classList.add(kind === "close" ? "window-closing" : "window-minimizing");
+    window.setTimeout(() => {
+      document.documentElement.classList.remove("window-closing", "window-minimizing");
+      navigate("/");
+    }, kind === "close" ? 160 : 380);
+    if (!main) navigate("/");
+  };
+  const zoom = () => {
+    const on = document.documentElement.classList.toggle("windows-zoomed");
+    localStorage.setItem(ZOOM_KEY, on ? "1" : "0");
+  };
   return (
-    <div className="window-controls" aria-hidden="true">
-      <span className="bg-[#ff5f57]" />
-      <span className="bg-[#febc2e]" />
-      <span className="bg-[#28c840]" />
+    <div className="window-controls">
+      <button type="button" className="wc-close" onClick={() => leave("close")} aria-label="Close window" title="Close"><svg viewBox="0 0 12 12"><path d="M3.5 3.5l5 5m0-5l-5 5" /></svg></button>
+      <button type="button" className="wc-min" onClick={() => leave("minimize")} aria-label="Minimise window" title="Minimise"><svg viewBox="0 0 12 12"><path d="M3 6h6" /></svg></button>
+      <button type="button" className="wc-zoom" onClick={zoom} aria-label="Zoom window" title="Zoom"><svg viewBox="0 0 12 12"><path d="M3.2 6.8V3.2h3.6zM8.8 5.2v3.6H5.2z" /></svg></button>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "re
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router-dom";
 import { AlertTriangle, Library, Settings2, CheckCircle2, Clock3, Download, ExternalLink, FolderOpen, Loader2, MoreHorizontal, Music2, Pause, Play, RotateCcw, Search, Square, Trash2, Upload, Volume2, X } from "lucide-react";
-import { Shell } from "../components/Shell";
+import { Shell, WindowControls } from "../components/Shell";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
 import { API_URL, api, authenticatedFetch, token } from "../lib/api";
@@ -205,7 +205,7 @@ export function MusicPage() {
   return <Shell>
     <section className="music-window glass mx-auto mb-24 flex w-full max-w-[1240px] flex-col overflow-hidden rounded-2xl border border-white/40 bg-white/85 shadow-2xl backdrop-blur-2xl">
       <div className="finder-titlebar music-titlebar">
-        <div className="window-controls" aria-hidden="true"><span className="bg-[#ff5f57]" /><span className="bg-[#febc2e]" /><span className="bg-[#28c840]" /></div>
+        <WindowControls />
         <strong className="text-sm">Music</strong>
         <span className="justify-self-end">{mornye.data && !mornye.data.connected ? <span className="music-status rounded-full px-2 py-1 text-[11px] font-medium">Downloads offline</span> : null}</span>
       </div>
