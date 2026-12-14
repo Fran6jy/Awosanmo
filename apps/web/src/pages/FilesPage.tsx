@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, ChevronRight, LayoutGrid, List as ListIcon, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
+import { ArrowLeft, ChevronDown, ChevronRight, LayoutGrid, List as ListIcon, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { Shell, WindowControls } from "../components/Shell";
 import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
 import { pushToast } from "../components/Toast";
@@ -56,6 +56,7 @@ export function FilesPage() {
   const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
   const [view, setView] = useState<"list" | "grid">(() => (localStorage.getItem("awosanmo-files-view") === "grid" ? "grid" : "list"));
   useEffect(() => { localStorage.setItem("awosanmo-files-view", view); }, [view]);
+  const [uploadMenu, setUploadMenu] = useState(false);
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
   const lastClicked = useRef<string | null>(null);
   const rootFolders = useQuery({ queryKey: ["folders", "root"], queryFn: () => api<FolderList>("/api/folders?parent=root"), enabled: authed });
@@ -370,6 +371,20 @@ export function FilesPage() {
             <button onClick={() => setFolderId("root")}><Home /> Library</button>
             {!searching && breadcrumb.map((f) => <span key={f.id}><ChevronRight /><button onClick={() => setFolderId(f.id)}>{f.name}</button></span>)}
           </nav>
+          <div className="files-desktop-tools" role="toolbar" aria-label="File actions">
+            <label className="files-tool files-tool-filter" title="Show only one type of file"><Filter /><select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Show only one type of file"><option value="all">All types</option><option value="video">Videos</option><option value="audio">Audio</option><option value="image">Images</option><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="text">Text</option></select>{filter !== "all" ? <span className="files-tool-badge" /> : null}</label>
+            <button type="button" className="files-tool" title="New folder" aria-label="New folder" disabled={searching} onClick={() => { const n = prompt("New folder name"); if (n?.trim()) createFolder.mutate(n.trim()); }}><FolderPlus /></button>
+            {clipboard ? <button type="button" className="files-tool" title="Paste here" aria-label="Paste here" onClick={pasteClipboard}><ClipboardPaste /></button> : null}
+            <div className="files-upload-menu">
+              <button type="button" className="files-tool is-primary" aria-haspopup="menu" aria-expanded={uploadMenu} disabled={uploadPct !== null} title="Upload" onClick={() => setUploadMenu((o) => !o)}><Upload /><span>{uploadPct === null ? "Upload" : `${uploadPct}%`}</span><ChevronDown /></button>
+              {uploadMenu ? (
+                <div className="files-upload-pop" role="menu" onMouseLeave={() => setUploadMenu(false)}>
+                  <button type="button" role="menuitem" onClick={() => { setUploadMenu(false); fileInput.current?.click(); }}><Upload /> Files…</button>
+                  <button type="button" role="menuitem" disabled={searching} onClick={() => { setUploadMenu(false); folderInput.current?.click(); }}><FolderUp /> Folder…</button>
+                </div>
+              ) : null}
+            </div>
+          </div>
           <label className="finder-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this folder" aria-label="Search files" /></label>
         </div>
         <div className="finder-actionbar">
@@ -434,8 +449,8 @@ export function FilesPage() {
             <div className="flex flex-wrap gap-2">
               <button onClick={() => downloadZip(Array.from(selected)).catch((e) => pushToast({ type: "error", title: "ZIP failed", body: (e as Error).message.slice(0, 120) }))} className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><FileArchive className="h-4 w-4" /> Download ZIP</button>
               <button onClick={() => setMoveIds(Array.from(selected))} className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><FolderInput className="h-4 w-4" /> Move</button>
-              <button onClick={() => { setClipboard({ mode: "cut", kind: "files", ids: Array.from(selected) }); setSelected(new Set()); }} className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><Scissors className="h-4 w-4" /> Cut</button>
-              <button onClick={() => { setClipboard({ mode: "copy", kind: "files", ids: Array.from(selected) }); setSelected(new Set()); }} className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><Copy className="h-4 w-4" /> Copy</button>
+              <button onClick={() => { setClipboard({ mode: "cut", kind: "files", ids: Array.from(selected) }); setSelected(new Set()); }} className="files-bar-extra flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><Scissors className="h-4 w-4" /> Cut</button>
+              <button onClick={() => { setClipboard({ mode: "copy", kind: "files", ids: Array.from(selected) }); setSelected(new Set()); }} className="files-bar-extra flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><Copy className="h-4 w-4" /> Copy</button>
               <button
                 type="button"
                 onClick={() => setConfirmDel({ ids: Array.from(selected), label: `${selected.size} selected file${selected.size === 1 ? "" : "s"}` })}
@@ -444,7 +459,7 @@ export function FilesPage() {
               >
                 <Trash2 className="h-4 w-4" /> Delete
               </button>
-              <button onClick={() => setSelected(new Set())} className="flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-400 transition hover:bg-white/10"><X className="h-4 w-4" /> Clear</button>
+              <button onClick={() => setSelected(new Set())} className="files-bar-extra flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm text-slate-400 transition hover:bg-white/10"><X className="h-4 w-4" /> Clear</button>
             </div>
           )}
         </section>

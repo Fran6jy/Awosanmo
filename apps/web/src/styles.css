@@ -1639,3 +1639,31 @@ body {
   :root[data-theme="dark"] .desktop-utilities .storage-quota { border-color: transparent !important; }
   :root[data-theme="dark"] .desktop-utilities .storage-free, :root[data-theme="dark"] .desktop-utilities .text-slate-400 { color: #a1a1a6 !important; }
 }
+/* Files, desktop: actions live as small icons in the toolbar; no repeated controls. */
+.files-desktop-tools { display: none; }
+@media (min-width: 1024px) {
+  .app-window .finder-toolbar { grid-template-columns: auto minmax(120px,1fr) auto minmax(180px,260px) !important; }
+  .files-desktop-tools { display: flex; align-items: center; gap: 4px; }
+  .files-tool { position: relative; display: inline-flex; align-items: center; gap: 5px; height: 28px; min-width: 30px; justify-content: center; padding: 0 7px; border-radius: 6px; font-size: 12.5px; font-weight: 500; color: inherit; cursor: default; }
+  .files-tool svg { width: 16px; height: 16px; }
+  .files-tool:hover:not(:disabled) { background: rgba(0,0,0,.07); }
+  :root[data-theme="dark"] .files-tool:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+  .files-tool:disabled { opacity: .4; }
+  .files-tool.is-primary { padding: 0 9px; background: #2563eb; color: #fff; }
+  .files-tool.is-primary:hover:not(:disabled) { background: #1d4ed8; }
+  .files-tool.is-primary svg:last-child { width: 12px; height: 12px; }
+  .files-tool-filter select { position: absolute; inset: 0; opacity: 0; cursor: default; }
+  .files-tool-badge { position: absolute; top: 4px; right: 4px; width: 6px; height: 6px; border-radius: 50%; background: #2563eb; }
+  .files-upload-menu { position: relative; }
+  .files-upload-pop { position: absolute; right: 0; top: 32px; z-index: 30; min-width: 150px; padding: 5px; border-radius: 9px; background: rgba(246,246,248,.98); box-shadow: 0 10px 30px rgba(0,0,0,.2), 0 0 0 1px rgba(0,0,0,.08); }
+  :root[data-theme="dark"] .files-upload-pop { background: rgba(44,44,48,.98); box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 1px rgba(255,255,255,.1); }
+  .files-upload-pop button { display: flex; width: 100%; align-items: center; gap: 8px; height: 26px; padding: 0 8px; border-radius: 5px; font-size: 13px; color: inherit; text-align: left; }
+  .files-upload-pop button svg { width: 15px; height: 15px; }
+  .files-upload-pop button:hover:not(:disabled) { background: #2563eb; color: #fff; }
+  .app-window .finder-actionbar > div:first-child { display: none !important; }
+  .app-window .finder-actionbar:not(:has(.bg-stream)) { display: none !important; }
+  .app-window .finder-actionbar { padding: 6px 16px !important; }
+  .app-window .files-bar-extra { display: none !important; }
+  .app-window .files-file-row > .file-actions, .app-window .files-columns > span:last-child, .app-window .files-folder-row > .files-acts { display: none !important; }
+  .app-window .files-columns, .app-window .files-file-row, .app-window .files-folder-row { grid-template-columns: minmax(150px,1fr) 148px 70px 64px !important; }
+}
