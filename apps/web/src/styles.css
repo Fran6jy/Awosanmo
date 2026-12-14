@@ -1667,3 +1667,8 @@ body {
   .app-window .files-file-row > .file-actions, .app-window .files-columns > span:last-child, .app-window .files-folder-row > .files-acts { display: none !important; }
   .app-window .files-columns, .app-window .files-file-row, .app-window .files-folder-row { grid-template-columns: minmax(150px,1fr) 148px 70px 64px !important; }
 }
+@media (min-width: 1024px) {
+  .app-window .finder-window.files-toolbar { overflow: visible !important; position: relative; z-index: 6; }
+  .app-window .finder-selection button:has(> .lucide-trash2), .app-window .finder-selection button:has(> svg.lucide-trash-2) { color: #dc2626 !important; }
+  :root[data-theme="dark"] .app-window .finder-selection button:has(> svg.lucide-trash-2) { color: #ff6961 !important; }
+}
