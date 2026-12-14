@@ -13,9 +13,11 @@ const ICONS: Record<AppIconName, [string, string, string]> = {
   system: ["#c3cad4", "#6b7686", `<path d="M42.79 26.72 L46.81 27.45 L46.81 32.55 L42.79 33.28 L41.36 36.72 L43.69 40.08 L40.08 43.69 L36.72 41.36 L33.28 42.79 L32.55 46.81 L27.45 46.81 L26.72 42.79 L23.28 41.36 L19.92 43.69 L16.31 40.08 L18.64 36.72 L17.21 33.28 L13.19 32.55 L13.19 27.45 L17.21 26.72 L18.64 23.28 L16.31 19.92 L19.92 16.31 L23.28 18.64 L26.72 17.21 L27.45 13.19 L32.55 13.19 L33.28 17.21 L36.72 18.64 L40.08 16.31 L43.69 19.92 L41.36 23.28 Z" fill="#fff"/><circle cx="30" cy="30" r="9.5" fill="#8a94a3"/><circle cx="30" cy="30" r="5" fill="#fff"/>`],
 };
 
+import { useId } from "react";
+
 export function AppIcon({ name, className = "" }: { name: AppIconName; className?: string }) {
   const [from, to, glyph] = ICONS[name];
-  const id = `app-icon-${name}`;
+  const id = `app-icon-${name}-${useId().replace(/:/g, "")}`;
   return (
     <svg viewBox="0 0 60 60" className={`app-icon ${className}`} aria-hidden="true">
       <defs>
