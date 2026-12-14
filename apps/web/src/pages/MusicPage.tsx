@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { rankFiles } from "../lib/fuzzySearch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Navigate, useNavigate } from "react-router-dom";
 import { AlertTriangle, Library, Settings2, CheckCircle2, Clock3, Download, ExternalLink, FolderOpen, Loader2, MoreHorizontal, Music2, Pause, Play, RotateCcw, Search, Square, Trash2, Upload, Volume2, X } from "lucide-react";
@@ -77,6 +78,7 @@ export function MusicPage() {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [tab, setTab] = useState<Tab>("discover");
   const [input, setInput] = useState("");
+  const [libraryQuery, setLibraryQuery] = useState("");
   const [submitted, setSubmitted] = useState("");
   const [selected, setSelected] = useState<Track | null>(null);
   const [downloadQuality, setDownloadQuality] = useState<"LOSSLESS" | "HI_RES_LOSSLESS">("HI_RES_LOSSLESS");
@@ -97,6 +99,12 @@ export function MusicPage() {
   const mornye = useQuery({ queryKey: ["music-mornye-status"], queryFn: () => api<{ connected: boolean; providers: { provider: string; installed: boolean }[] }>("/api/music/mornye/status"), enabled: authed, retry: false, refetchInterval: 10_000 });
   const downloads = useQuery({ queryKey: ["music-downloads"], queryFn: () => api<{ jobs: Job[] }>("/api/music/mornye/downloads"), enabled: authed && mornye.data?.connected === true, refetchInterval: 3000 });
   const library = useQuery({ queryKey: ["music-library"], queryFn: () => api<LibraryTrack[]>("/api/music/library"), enabled: authed, refetchInterval: 5000 });
+  // Library filter: words in any order, typo-tolerant, best match first (title, artist, album).
+  const libraryTracks = useMemo(() => {
+    const all = library.data ?? [];
+    if (!libraryQuery.trim()) return all;
+    return rankFiles(all.map(t => ({ ...t, name: `${t.title} ${t.artist}`, path: t.album, media_kind: null })), libraryQuery, 1000);
+  }, [library.data, libraryQuery]);
   const search = useQuery({ queryKey: ["music-search", submitted], queryFn: () => api<Track[]>(`/api/music/search?q=${encodeURIComponent(submitted)}`), enabled: authed && Boolean(submitted) });
   const registry = useQuery({ queryKey: ["music-registry", registryUrl], queryFn: () => api<Registry>(`/api/music/registry?url=${encodeURIComponent(registryUrl)}`), enabled: authed && tab === "settings" });
   const imports = useQuery({ queryKey: ["music-imports"], queryFn: () => api<{ id: string; metadata_json: string; status: string; error?: string }[]>("/api/music/imports"), enabled: authed && tab === "settings", refetchInterval: 3000 });
@@ -245,11 +253,13 @@ export function MusicPage() {
         })}
       </div>}
       {tab === "library" && <div className="music-body">
+        <div className="music-library-search"><label className="finder-search"><Search /><input value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} placeholder="Search your music" aria-label="Search your music" /></label></div>
         <TableHeader />
         {library.isLoading && <Empty>Loading your music…</Empty>}
         {library.isError && <Empty>Could not load your Music folder.</Empty>}
         {library.data?.length === 0 && <Empty>No FLAC files in /Music yet. Download a track to add it here.</Empty>}
-        {library.data?.map(track => <div key={track.id} className={`music-row music-grid ${playing?.id === track.id ? "is-playing" : ""}`} onDoubleClick={() => void playTrack(track)} onContextMenu={event => openMenu(event, track)} title="Double-click to play">
+        {libraryQuery.trim() && library.data?.length && !libraryTracks.length ? <Empty>No songs match “{libraryQuery}”.</Empty> : null}
+        {libraryTracks.map(track => <div key={track.id} className={`music-row music-grid ${playing?.id === track.id ? "is-playing" : ""}`} onDoubleClick={() => void playTrack(track)} onContextMenu={event => openMenu(event, track)} title="Double-click to play">
           <div className="flex min-w-0 items-center gap-3"><button className="music-cover-play" onClick={() => void playTrack(track)} aria-label={`Play ${track.title}`}><Cover id={track.id} /><span>{playing?.id === track.id && !paused ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</span></button><span className="min-w-0"><strong className="block truncate text-sm" title={track.title}>{track.title}</strong><small className="music-muted flex min-w-0 items-center gap-1.5"><span className="truncate">{track.artist}</span><span className="music-quality-inline"><QualityBadge track={track} compact /></span></small></span></div>
           <span className="truncate text-sm">{track.album}</span><span><QualityBadge track={track} /></span><span className="music-muted text-sm">{time(track.duration)}</span>
           <div className="music-row-actions"><button className="music-icon-btn" onClick={() => void downloadFile(track)} aria-label={`Save ${track.title}`} title="Save FLAC"><Download className="h-4 w-4" /></button><button className="music-icon-btn" onClick={event => openMenu(event, track)} aria-label={`More actions for ${track.title}`} title="More"><MoreHorizontal className="h-4 w-4" /></button></div>
