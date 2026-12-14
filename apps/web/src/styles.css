@@ -1333,3 +1333,10 @@ body {
 @media (max-width: 1023px) { .shortcut-icon.has-app-icon { width: 60px !important; height: 60px !important; border-radius: 14px !important; } }
 .desktop-shortcut .shortcut-icon.has-app-icon, .desktop-shortcut:nth-child(n) .shortcut-icon.has-app-icon { background: none !important; background-image: none !important; overflow: hidden; }
 .desktop-shortcut .shortcut-icon.has-app-icon svg.app-icon { width: 100% !important; height: 100% !important; stroke-width: 0 !important; }
+/* Phones: show the whole wallpaper (fit), with a blurred copy filling the rest, like iOS does for photos that don't match the screen. */
+@media (max-width: 1023px) {
+  .os-desktop { position: relative; isolation: isolate; }
+  .os-desktop::before, .os-desktop::after { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: var(--wallpaper, none); background-repeat: no-repeat; }
+  .os-desktop::before { background-size: cover; background-position: center; filter: blur(28px) saturate(1.15) brightness(.85); transform: scale(1.15); }
+  .os-desktop::after { background-size: contain; background-position: center 42%; }
+}

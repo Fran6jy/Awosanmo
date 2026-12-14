@@ -331,7 +331,7 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [refreshWallpaper]);
   return (
     <WallpaperContext.Provider value={{ wallpaper, refreshWallpaper }}>
-    <div className="os-desktop min-h-screen overflow-x-hidden" style={wallpaper ? { backgroundImage: `linear-gradient(rgba(7, 16, 29, .04), rgba(7, 16, 29, .04)), url(${wallpaper})` } : wallpaper === undefined ? { backgroundImage: "none", backgroundColor: "#5d6b74" } : undefined}>
+    <div className="os-desktop min-h-screen overflow-x-hidden" style={wallpaper ? { backgroundImage: `linear-gradient(rgba(7, 16, 29, .04), rgba(7, 16, 29, .04)), url(${wallpaper})`, ["--wallpaper" as string]: `url(${wallpaper})` } : wallpaper === undefined ? { backgroundImage: "none", backgroundColor: "#5d6b74" } : undefined}>
       <MenuBar />
       <DesktopDock />
       <MobileNav />
