@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
+import { createPortal } from "react-dom";
 import type { LucideIcon } from "lucide-react";
 
 export type MenuItem =
@@ -41,7 +42,8 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
     };
   }, [onClose]);
 
-  return (
+  // Portal to <body>: inside a desktop window the menu would inherit the window's layout and stretch full width.
+  return createPortal(
     <motion.div
       ref={ref}
       initial={{ opacity: 0, scale: 0.96 }}
@@ -66,6 +68,7 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
           </button>
         ),
       )}
-    </motion.div>
+    </motion.div>,
+    document.body,
   );
 }

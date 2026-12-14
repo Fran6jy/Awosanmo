@@ -1687,3 +1687,4 @@ body {
   .ctx-sep { margin: 4px 8px !important; background: rgba(0,0,0,.1) !important; }
   :root[data-theme="dark"] .ctx-sep { background: rgba(255,255,255,.12) !important; }
 }
+@media (min-width: 1024px) { .ctx-menu { width: max-content !important; max-width: 280px; } }
