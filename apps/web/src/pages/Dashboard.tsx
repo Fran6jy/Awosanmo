@@ -1,11 +1,12 @@
 import { useMemo, useRef, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Download, Files, FolderUp, Music2, Pause, Play, Plus, RefreshCw, Server, Trash2, Upload } from "lucide-react";
+import { Pause, Play, Plus, RefreshCw, Trash2, Upload } from "lucide-react";
 import { addByUrl, api, token, uploadFile, uploadTorrentFile } from "../lib/api";
 import { readClipboardMagnet } from "../lib/clipboard";
 import { pushToast } from "../components/Toast";
 import { Shell } from "../components/Shell";
+import { AppIcon } from "../components/AppIcon";
 import { requestTorrentFileSelection } from "../components/TorrentFilePicker";
 
 type Torrent = { id: string; name: string; progress: number; status: string; download_speed: number; upload_speed: number; size: number };
@@ -165,19 +166,19 @@ export function Dashboard() {
       <section className="desktop-stage">
         <div className="desktop-shortcuts" aria-label="Quick actions">
           <Link to="/files" className="desktop-shortcut">
-            <span className="shortcut-icon shortcut-files"><Files /></span><span>Files</span>
+            <span className="shortcut-icon has-app-icon"><AppIcon name="files" /></span><span>Files</span>
           </Link>
           <a href="#transfers" className="desktop-shortcut">
-            <span className="shortcut-icon shortcut-downloads"><Download /></span><span>Downloads</span>
+            <span className="shortcut-icon has-app-icon"><AppIcon name="downloads" /></span><span>Downloads</span>
           </a>
           <button type="button" onClick={() => folderInput.current?.click()} disabled={uploadPct !== null} className="desktop-shortcut">
-            <span className="shortcut-icon shortcut-upload"><FolderUp /></span><span>{uploadPct === null ? "Upload folder" : `${uploadPct}%`}</span>
+            <span className="shortcut-icon has-app-icon"><AppIcon name="upload" /></span><span>{uploadPct === null ? "Upload folder" : `${uploadPct}%`}</span>
           </button>
           <Link to="/music" className="desktop-shortcut ios-only">
-            <span className="shortcut-icon shortcut-music"><Music2 /></span><span>Music</span>
+            <span className="shortcut-icon has-app-icon"><AppIcon name="music" /></span><span>Music</span>
           </Link>
           <Link to="/system" className="desktop-shortcut">
-            <span className="shortcut-icon shortcut-system"><Server /></span><span>System</span>
+            <span className="shortcut-icon has-app-icon"><AppIcon name="system" /></span><span>System</span>
           </Link>
         </div>
 

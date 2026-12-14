@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { createPortal } from "react-dom";
 import { Files, HardDrive, LayoutGrid, Music2, Search, Server, Settings, Upload, X } from "lucide-react";
 import { Logo } from "./Logo";
+import { AppIcon, type AppIconName } from "./AppIcon";
 import { AnimatePresence, motion } from "framer-motion";
 import type { ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
@@ -146,6 +147,8 @@ const NAV: { icon: typeof Files; href: string; label: string }[] = [
   { icon: Server, href: "/system", label: "System" },
 ];
 
+const DOCK_ICONS: Record<string, AppIconName> = { Dashboard: "dashboard", Files: "files", Music: "music", System: "system" };
+
 function DesktopDock() {
   const { pathname } = useLocation();
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
@@ -153,14 +156,14 @@ function DesktopDock() {
     <nav className="os-dock fixed bottom-3 left-1/2 z-40 hidden -translate-x-1/2 items-end gap-2 px-3 py-2 lg:flex" aria-label="Applications">
       <Link to="/" aria-label="Awosanmo dashboard" title="Awosanmo" className="dock-app dock-home"><Logo className="h-11 w-11" rounded="rounded-[12px]" /></Link>
       <span className="mx-0.5 h-9 w-px bg-white/15" aria-hidden="true" />
-        {NAV.map(({ icon: Icon, href, label }) => {
+        {NAV.map(({ href, label }) => {
           const active = isActive(href);
           return (
             <Link
               key={href} to={href} aria-label={label} title={label}
               className={`dock-app dock-${label.toLowerCase()} group ${active ? "is-active" : ""}`}
             >
-              <Icon className="h-5 w-5" />
+              <AppIcon name={DOCK_ICONS[label] ?? "dashboard"} />
               <span className="dock-tooltip">{label}</span>
               {active && <span className="dock-dot" />}
             </Link>
