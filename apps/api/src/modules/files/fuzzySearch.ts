@@ -76,7 +76,7 @@ export function scoreFile(queryWords: string[], file: { name: string; path?: str
   }
   // Prefer names that start with the first query word, and shorter (tighter) names.
   if (nameWords[0]?.startsWith(queryWords[0]!)) total += 5;
-  return total - Math.min(nameWords.length, 30) * 0.05;
+  return total - Math.min(nameWords.length, 30) * 0.005;
 }
 
 /** Filters and orders rows by score, best first; ties keep their incoming (newest-first) order. */

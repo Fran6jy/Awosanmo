@@ -52,3 +52,10 @@ describe("loose matches rank by how much of the word they cover", () => {
     expect(rankFiles(rows, "mona")[0]!.name).toMatch(/^Moana/);
   });
 });
+
+describe("long release names are not punished", () => {
+  it("'nana' puts Moana above Jannah", () => {
+    const rows = [{ name: "Jannah Resume.PDF" }, { name: "Moana 2026 1080p WEB-DL HEVC x265 5.1 BONE.mkv" }];
+    expect(rankFiles(rows, "nana")[0]!.name).toMatch(/^Moana/);
+  });
+});
