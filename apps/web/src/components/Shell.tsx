@@ -238,7 +238,7 @@ function MenuBar() {
   const { pathname } = useLocation();
   const nav = useNavigate();
   const windowCommands = useFocusedWindowCommands();
-  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : "Finder";
+  const page = pathname.startsWith("/files") ? "Files" : pathname.startsWith("/music") ? "Music" : pathname.startsWith("/system") ? "System" : pathname.startsWith("/view/") ? "Preview" : "Finder";
   const openSearch = () => window.dispatchEvent(new KeyboardEvent("keydown", { key: "k", ctrlKey: true }));
   const toggleTheme = () => {
     const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
