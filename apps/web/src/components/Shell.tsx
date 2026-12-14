@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Files, HardDrive, LayoutGrid, Music2, Search, Server, Settings, Upload, X } from "lucide-react";
+import { Files, HardDrive, LayoutGrid, Music2, Search, Server, Upload, X } from "lucide-react";
 import { Logo } from "./Logo";
 import { AppIcon, type AppIconName } from "./AppIcon";
 import { AnimatePresence, motion } from "framer-motion";
@@ -256,11 +256,18 @@ function MenuBar() {
   );
 }
 
-const TABS: { icon: typeof Files; href: string; label: string }[] = [
-  { icon: LayoutGrid, href: "/", label: "Home" },
-  { icon: Files, href: "/files", label: "Files" },
-  { icon: Music2, href: "/music", label: "Music" },
-  { icon: Settings, href: "/system", label: "Settings" },
+// Solid glyphs, like iOS tab bars use; they match Awosanmo's own app icons.
+const TAB_GLYPHS: Record<string, ReactNode> = {
+  Home: <><rect x="3" y="3" width="8" height="8" rx="2.4" /><rect x="13" y="3" width="8" height="8" rx="2.4" /><rect x="3" y="13" width="8" height="8" rx="2.4" /><rect x="13" y="13" width="8" height="8" rx="2.4" /></>,
+  Files: <path d="M2.5 6.5A2.5 2.5 0 0 1 5 4h4.6l2 2H19a2.5 2.5 0 0 1 2.5 2.5v9A2.5 2.5 0 0 1 19 20H5a2.5 2.5 0 0 1-2.5-2.5z" />,
+  Music: <path d="M9 17.2V6.6a1 1 0 0 1 .78-.98l9-2a1 1 0 0 1 1.22.98v11a3.2 2.7 0 1 1-1.8-2.43V7.8L10.8 9.4v8.2A3.2 2.7 0 1 1 9 17.2z" />,
+  Settings: <path fillRule="evenodd" d="M10.3 2.6a1 1 0 0 1 1-.6h1.4a1 1 0 0 1 1 .6l.6 1.8 1.6.7 1.7-.9a1 1 0 0 1 1.2.2l1 1a1 1 0 0 1 .2 1.2l-.9 1.7.7 1.6 1.8.6a1 1 0 0 1 .6 1v1.4a1 1 0 0 1-.6 1l-1.8.6-.7 1.6.9 1.7a1 1 0 0 1-.2 1.2l-1 1a1 1 0 0 1-1.2.2l-1.7-.9-1.6.7-.6 1.8a1 1 0 0 1-1 .6h-1.4a1 1 0 0 1-1-.6l-.6-1.8-1.6-.7-1.7.9a1 1 0 0 1-1.2-.2l-1-1a1 1 0 0 1-.2-1.2l.9-1.7-.7-1.6-1.8-.6a1 1 0 0 1-.6-1v-1.4a1 1 0 0 1 .6-1l1.8-.6.7-1.6-.9-1.7a1 1 0 0 1 .2-1.2l1-1a1 1 0 0 1 1.2-.2l1.7.9 1.6-.7zM12 15.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z" />,
+};
+const TABS = [
+  { href: "/", label: "Home" },
+  { href: "/files", label: "Files" },
+  { href: "/music", label: "Music" },
+  { href: "/system", label: "Settings" },
 ];
 
 /** iOS-style tab bar for phones and tablets. Sign-out lives in Settings, as on iOS. */
@@ -269,11 +276,11 @@ function MobileNav() {
   const isActive = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
   return (
     <nav className="ios-tabbar lg:hidden" aria-label="Apps">
-      {TABS.map(({ icon: Icon, href, label }) => {
+      {TABS.map(({ href, label }) => {
         const active = isActive(href);
         return (
           <Link key={href} to={href} aria-current={active ? "page" : undefined} className={active ? "is-active" : ""}>
-            <Icon className="h-6 w-6" strokeWidth={active ? 2.3 : 1.8} />
+            <svg viewBox="0 0 24 24" className="ios-tab-glyph" fill="currentColor" aria-hidden="true">{TAB_GLYPHS[label]}</svg>
             <span>{label}</span>
           </Link>
         );

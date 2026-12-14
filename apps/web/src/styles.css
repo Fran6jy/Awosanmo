@@ -1346,3 +1346,5 @@ body {
   .os-desktop::after { display: none; }
   .os-desktop { background-position: 54% center !important; }
 }
+.ios-tab-glyph { width: 26px; height: 26px; }
+@media (max-width: 1023px) { .ios-tabbar a:not(.is-active) { color: #8e8e93; } :root[data-theme="dark"] .ios-tabbar a:not(.is-active) { color: #8d8d93; } }
