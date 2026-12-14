@@ -1400,3 +1400,7 @@ body {
   .music-queue-row > div:nth-of-type(2) { flex-shrink: 0; }
   .music-queue-row .mt-1\.5 > * { max-width: 100%; }
 }
+@media (max-width: 1023px) {
+  .files-toolbar .finder-filter { width: 40px !important; height: 40px !important; min-height: 0 !important; padding: 0 !important; border-radius: 20px !important; justify-content: center; }
+  .finder-selection button[class*="hover:text-rose-300"]:not(:disabled) { color: #ff3b30 !important; border-color: rgba(255,59,48,.35) !important; }
+}
