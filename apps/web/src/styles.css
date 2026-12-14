@@ -1726,8 +1726,8 @@ body {
 /* Icon view: fixed-size tiles. The two-line name clamp alone mis-measures under browser zoom,
    which made tiles shorter than their contents and the names ran into the next row. */
 @media (min-width: 1024px) {
-  .files-list.is-grid { grid-auto-rows: auto; }
-  .files-list.is-grid .files-file-row, .files-list.is-grid .files-folder-row { height: auto !important; min-height: 0; overflow: visible; }
+  .files-list.is-grid { grid-auto-rows: 128px; }
+  .files-list.is-grid .files-file-row, .files-list.is-grid .files-folder-row { height: 128px !important; min-height: 0; overflow: hidden; box-sizing: border-box; }
   .files-list.is-grid .files-file-row > div > span:first-child, .files-list.is-grid .folder-icon { flex: none !important; }
   .files-list.is-grid .files-name, .files-list.is-grid .files-folder-row button > span { flex: none; height: 2.5em; max-height: 2.5em; overflow: hidden; }
   .files-list.is-grid .files-file-row > div, .files-list.is-grid .files-folder-row > button { flex: none; }
