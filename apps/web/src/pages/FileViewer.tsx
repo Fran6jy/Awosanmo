@@ -112,11 +112,12 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
   useEffect(() => {
     const video = mediaRef.current;
     if (!video || !shouldTranscode || !hlsUrl) return;
-    if (video.canPlayType("application/vnd.apple.mpegurl")) {
-      video.src = hlsUrl;
+    // Prefer hls.js wherever it works: some Chromium builds answer "maybe" for native HLS and then fail.
+    // Native HLS is only the fallback (iPhone Safari, which has no MediaSource for hls.js).
+    if (!Hls.isSupported()) {
+      if (video.canPlayType("application/vnd.apple.mpegurl")) video.src = hlsUrl;
       return;
     }
-    if (!Hls.isSupported()) return;
     const hls = new Hls({ enableWorker: true, maxBufferLength: 30 });
     hls.loadSource(hlsUrl);
     hls.attachMedia(video);
