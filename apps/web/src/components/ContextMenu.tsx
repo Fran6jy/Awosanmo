@@ -15,10 +15,13 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
   useEffect(() => {
     const el = ref.current;
     if (el) {
-      const rect = el.getBoundingClientRect();
+      // offsetWidth/Height ignore the opening scale animation, so the clamp uses the real size.
+      const phone = window.matchMedia("(max-width: 1023px)").matches;
+      const margin = phone ? 12 : 8;
+      const bottom = phone ? 96 : 8; // keep clear of the phone tab bar
       setPos({
-        x: Math.min(x, window.innerWidth - rect.width - 8),
-        y: Math.min(y, window.innerHeight - rect.height - 8),
+        x: Math.max(margin, Math.min(x, window.innerWidth - el.offsetWidth - margin)),
+        y: Math.max(margin, Math.min(y, window.innerHeight - el.offsetHeight - bottom)),
       });
     }
   }, [x, y]);
@@ -49,6 +52,8 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
 
   // Portal to <body>: inside a desktop window the menu would inherit the window's layout and stretch full width.
   return createPortal(
+    <>
+    <div className="ctx-scrim" aria-hidden="true" />
     <motion.div
       ref={ref}
       initial={{ opacity: 0, scale: 0.96 }}
@@ -73,7 +78,8 @@ export function ContextMenu({ x, y, items, onClose }: { x: number; y: number; it
           </button>
         ),
       )}
-    </motion.div>,
+    </motion.div>
+    </>,
     document.body,
   );
 }

@@ -1696,3 +1696,21 @@ body {
   .files-check { display: inline-block; width: 12px; font-size: 12px; text-align: center; }
 }
 .files-toolbar > .finder-titlebar { align-items: center !important; }
+/* Press-and-hold menu on phones: iOS-style, with the screen dimmed behind it. */
+.ctx-scrim { display: none; }
+@media (max-width: 1023px) {
+  .ctx-scrim { display: block; position: fixed; inset: 0; z-index: 59; background: rgba(0,0,0,.25); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+  .ctx-menu { width: 250px !important; min-width: 0 !important; padding: 0 !important; border: 0 !important; border-radius: 14px !important; overflow: hidden; background: rgba(242,242,247,.96) !important; box-shadow: 0 18px 50px rgba(0,0,0,.3) !important; }
+  :root[data-theme="dark"] .ctx-menu { background: rgba(44,44,46,.97) !important; }
+  .ctx-item { flex-direction: row-reverse; justify-content: space-between; height: 44px; padding: 0 16px !important; border-radius: 0 !important; font-size: 16px !important; font-weight: 400 !important; color: #000 !important; }
+  :root[data-theme="dark"] .ctx-item { color: #fff !important; }
+  .ctx-item + .ctx-item { border-top: .5px solid rgba(60,60,67,.2); }
+  :root[data-theme="dark"] .ctx-item + .ctx-item { border-top-color: rgba(84,84,88,.55); }
+  .ctx-item svg { width: 18px !important; height: 18px !important; opacity: .85; }
+  .ctx-item:active { background: rgba(0,0,0,.08) !important; }
+  :root[data-theme="dark"] .ctx-item:active { background: rgba(255,255,255,.1) !important; }
+  .ctx-item.is-danger { color: #ff3b30 !important; }
+  :root[data-theme="dark"] .ctx-item.is-danger { color: #ff453a !important; }
+  .ctx-sep { height: 8px !important; margin: 0 !important; background: rgba(60,60,67,.12) !important; }
+  :root[data-theme="dark"] .ctx-sep { background: rgba(0,0,0,.35) !important; }
+}
