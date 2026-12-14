@@ -1672,3 +1672,18 @@ body {
   .app-window .finder-selection button:has(> .lucide-trash2), .app-window .finder-selection button:has(> svg.lucide-trash-2) { color: #dc2626 !important; }
   :root[data-theme="dark"] .app-window .finder-selection button:has(> svg.lucide-trash-2) { color: #ff6961 !important; }
 }
+/* Right-click menu, desktop: compact like a macOS context menu. Phones keep the larger touch size. */
+@media (min-width: 1024px) {
+  .ctx-menu { min-width: 190px !important; padding: 5px !important; border-radius: 9px !important; background: rgba(246,246,248,.96) !important; backdrop-filter: blur(20px) saturate(160%); border: 0 !important; box-shadow: 0 10px 30px rgba(0,0,0,.2), 0 0 0 .5px rgba(0,0,0,.15) !important; }
+  :root[data-theme="dark"] .ctx-menu { background: rgba(44,44,48,.96) !important; box-shadow: 0 10px 30px rgba(0,0,0,.5), 0 0 0 .5px rgba(255,255,255,.15) !important; }
+  .ctx-item { height: 24px; gap: 8px !important; padding: 0 9px !important; border-radius: 5px !important; font-size: 13px !important; font-weight: 400 !important; color: #1d1d1f !important; }
+  :root[data-theme="dark"] .ctx-item { color: #f5f5f7 !important; }
+  .ctx-item svg { width: 14px !important; height: 14px !important; opacity: .7; }
+  .ctx-item:hover:not(:disabled) { background: #2563eb !important; color: #fff !important; }
+  .ctx-item:hover svg { opacity: 1; }
+  .ctx-item.is-danger { color: #dc2626 !important; }
+  :root[data-theme="dark"] .ctx-item.is-danger { color: #ff6961 !important; }
+  .ctx-item.is-danger:hover { background: #dc2626 !important; color: #fff !important; }
+  .ctx-sep { margin: 4px 8px !important; background: rgba(0,0,0,.1) !important; }
+  :root[data-theme="dark"] .ctx-sep { background: rgba(255,255,255,.12) !important; }
+}
