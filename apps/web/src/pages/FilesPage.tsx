@@ -11,7 +11,7 @@ import { formatBytes, formatDuration } from "../lib/format";
 import { canPreview, previewKind } from "../lib/fileTypes";
 
 type FileRow = {
-  id: string; name: string; path: string; size: number; media_kind: string; streamable: number; thumbnail_path?: string | null;
+  id: string; name: string; path: string; size: number; media_kind: string; streamable: number; thumbnail_path?: string | null; folder_name?: string | null;
   duration?: number | null; width?: number | null; height?: number | null; codec_video?: string | null; probe_status?: string; created_at?: string;
 };
 type FolderRow = { id: string; name: string; parent_id: string | null; created_at?: string };
@@ -645,7 +645,7 @@ export function FilesPage() {
 function fileDetail(file: FileRow, searching = false) {
   // Keep this user-facing: resolution and duration only. No codec/transcode jargon.
   // Search spans every folder, so there the folder the file lives in is shown too.
-  const folder = searching ? file.path.split(/[\\/]/).slice(0, -1).pop() : undefined;
+  const folder = searching ? (file.folder_name ?? "Library") : undefined;
   return [file.width && file.height ? `${file.width}x${file.height}` : null, formatDuration(file.duration), folder ? `in ${folder}` : null]
     .filter(Boolean)
     .join(" · ");

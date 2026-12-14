@@ -13,7 +13,8 @@ export function listFiles(userId: string, query?: string, folderId?: string | nu
   if (query?.trim()) {
     // Forgiving search: words in any order, typos tolerated, best match first (see fuzzySearch.ts).
     const rows = db.prepare(`
-      SELECT * FROM files WHERE user_id = ? AND selected = 1 ORDER BY created_at DESC LIMIT 20000
+      SELECT f.*, d.name AS folder_name FROM files f LEFT JOIN folders d ON d.id = f.folder_id
+      WHERE f.user_id = ? AND f.selected = 1 ORDER BY f.created_at DESC LIMIT 20000
     `).all(userId) as Array<{ name: string; path: string | null; media_kind: string | null }>;
     return rankFiles(rows, query);
   }
