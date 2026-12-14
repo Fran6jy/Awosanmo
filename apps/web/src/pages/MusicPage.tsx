@@ -225,11 +225,11 @@ export function MusicPage() {
         <div className="music-main">
       <div className="finder-toolbar music-toolbar">
         <h1 className="music-title">{tabs.find(item => item.id === tab)?.label}</h1>
-        <form className="music-search" onSubmit={event => { event.preventDefault(); submitInput(); }}>
+        {tab === "library" ? <div className="music-search"><label className="finder-search min-w-[180px] flex-1"><Search /><input value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} placeholder="Search your music" aria-label="Search your music" />{libraryQuery && <button type="button" className="music-search-clear" onClick={() => setLibraryQuery("")} aria-label="Clear search"><X className="h-3.5 w-3.5" /></button>}</label></div> : <form className="music-search" onSubmit={event => { event.preventDefault(); submitInput(); }}>
           <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder="Search or paste music link..." aria-label="Search or paste a music URL" /></label>
           <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res</option><option value="LOSSLESS">CD quality</option></select>
           {isUrl(input.trim()) && <button type="submit" className={primary}><Download className="h-4 w-4" />Download</button>}
-        </form>
+        </form>}
       </div>
       {message && <div role="status" className="music-notice mx-4 mt-3 rounded-lg px-3 py-2 text-sm">{message}<button className="ml-3 underline" onClick={() => setMessage("")}>Dismiss</button></div>}
       {tab === "discover" && <div className="music-body">
@@ -253,7 +253,6 @@ export function MusicPage() {
         })}
       </div>}
       {tab === "library" && <div className="music-body">
-        <div className="music-library-search"><label className="finder-search"><Search /><input value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} placeholder="Search your music" aria-label="Search your music" /></label></div>
         <TableHeader />
         {library.isLoading && <Empty>Loading your music…</Empty>}
         {library.isError && <Empty>Could not load your Music folder.</Empty>}

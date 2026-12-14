@@ -1714,6 +1714,5 @@ body {
   .ctx-sep { height: 8px !important; margin: 0 !important; background: rgba(60,60,67,.12) !important; }
   :root[data-theme="dark"] .ctx-sep { background: rgba(0,0,0,.35) !important; }
 }
-/* Music library search */
-.music-library-search { padding: 10px 16px 6px; }
-.music-library-search .finder-search { max-width: 320px; }
+/* Music library search: clear button inside the box */
+.music-search-clear { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 999px; background: rgba(120,120,128,.25); color: inherit; flex-shrink: 0; }
