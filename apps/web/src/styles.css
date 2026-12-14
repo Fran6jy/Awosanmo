@@ -1392,3 +1392,11 @@ body {
   body.files-selecting .files-file-row input[type="checkbox"]:checked, body.files-selecting .finder-selection input[type="checkbox"]:checked { border-color: #2563eb; background: #2563eb url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M6 12.5l4 4 8-9' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/14px no-repeat; }
   body.files-selecting .files-file-row { cursor: pointer; }
 }
+/* Phones: round icon-only Play in the Downloads list so the status label has room. */
+@media (max-width: 1023px) {
+  .music-queue-play { width: 36px !important; height: 36px !important; min-height: 0 !important; padding: 0 !important; border-radius: 50% !important; justify-content: center; }
+  .music-queue-play .music-btn-label { display: none; }
+  .music-queue-play svg { width: 15px; height: 15px; margin-left: 2px; }
+  .music-queue-row > div:nth-of-type(2) { flex-shrink: 0; }
+  .music-queue-row .mt-1\.5 > * { max-width: 100%; }
+}

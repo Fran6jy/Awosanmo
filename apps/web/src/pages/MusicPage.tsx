@@ -262,7 +262,7 @@ export function MusicPage() {
           {job.status !== "stopping" && <button className={secondary} onClick={() => void stopDownload(job)} aria-label={`Stop ${jobTitle(job)}`}><Square className="h-3.5 w-3.5" />Stop</button>}
         </QueueRow>)}</QueueSection>}
         {finishedJobs.length > 0 && <QueueSection label="Recent">{finishedJobs.map(job => { const track = library.data?.find(item => job.fileIds.includes(item.id)); return <QueueRow key={job.id} job={job}>
-          {track && <button className={primary} onClick={() => void playTrack(track)}><Play className="h-3.5 w-3.5" />Play</button>}
+          {track && <button className={`${primary} music-queue-play`} onClick={() => void playTrack(track)} aria-label={`Play ${track.title}`}><Play className="h-3.5 w-3.5" /><span className="music-btn-label">Play</span></button>}
           {job.inLibrary && <button className={`${secondary} hidden sm:inline-flex`} onClick={() => setTab("library")}>Library</button>}
           {["failed", "cancelled"].includes(job.status) && job.url && <button className={secondary} onClick={() => void retryCdLossless(job)}><RotateCcw className="h-3.5 w-3.5" />Retry in CD quality</button>}
           <button className="music-dismiss" onClick={() => void clearFinishedDownloads([job.id])} aria-label={`Remove ${jobTitle(job)} from the queue`} title="Remove from queue"><X className="h-4 w-4" /></button>
