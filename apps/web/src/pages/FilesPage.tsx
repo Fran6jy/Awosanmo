@@ -567,7 +567,7 @@ export function FilesPage() {
                 <div className="min-w-0">
                   {canPreview(file) ? <Link to={`/view/${file.id}`} className="files-name-link block truncate font-semibold text-white transition hover:text-stream">{file.name}</Link> : null}
                   <p className={`files-name truncate font-semibold text-white ${canPreview(file) ? "has-link" : ""}`} title={file.name}>{file.name}</p>
-                  <p className="files-subline mt-1 truncate text-xs text-slate-400">{formatBytes(file.size)} · {fileDetail(file)}</p>
+                  <p className="files-subline mt-1 truncate text-xs text-slate-400">{[formatBytes(file.size), fileDetail(file, searching)].filter(Boolean).join(" · ")}</p>
                 </div>
               </div>
               <span className="files-col files-date">{formatDate(file.created_at)}</span>
@@ -642,11 +642,13 @@ export function FilesPage() {
   );
 }
 
-function fileDetail(file: FileRow) {
+function fileDetail(file: FileRow, searching = false) {
   // Keep this user-facing: resolution and duration only. No codec/transcode jargon.
-  return [file.width && file.height ? `${file.width}x${file.height}` : null, formatDuration(file.duration)]
+  // Search spans every folder, so there the folder the file lives in is shown too.
+  const folder = searching ? file.path.split(/[\\/]/).slice(0, -1).pop() : undefined;
+  return [file.width && file.height ? `${file.width}x${file.height}` : null, formatDuration(file.duration), folder ? `in ${folder}` : null]
     .filter(Boolean)
-    .join(" · ") || file.path;
+    .join(" · ");
 }
 
 function FileGlyph({ file }: { file: FileRow }) {
