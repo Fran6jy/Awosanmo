@@ -1464,3 +1464,4 @@ body {
 /* Wallpaper: always scaled to cover the screen, framed on the subject (not shown at native size from the corner). */
 .os-desktop, body { background-size: cover !important; background-position: 54% 58% !important; background-repeat: no-repeat !important; background-attachment: fixed; }
 @media (max-width: 1023px) { .os-desktop, body { background-attachment: scroll; background-position: 54% center !important; } }
+@media (min-width: 1024px) { .os-desktop, body { background-position: 54% 8% !important; } }
