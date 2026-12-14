@@ -32,17 +32,25 @@ function defaultGeometry(id: AppId, index: number) {
   const vw = window.innerWidth, vh = window.innerHeight;
   const size: Record<AppId, [number, number]> = { files: [1120, 700], music: [1040, 640], system: [920, 600], viewer: [1000, 680] };
   const w = Math.min(size[id][0], vw - 80), h = Math.min(size[id][1], vh - MENU_BAR - DOCK_SPACE - 20);
-  return { x: Math.round((vw - w) / 2) + index * 28, y: MENU_BAR + 16 + index * 28, w, h };
+  return fitAboveDock({ x: Math.round((vw - w) / 2) + index * 28, y: MENU_BAR + 16 + index * 28, w, h });
 }
 function clampGeometry(g: { x: number; y: number; w: number; h: number }) {
   const vw = window.innerWidth, vh = window.innerHeight;
   const w = Math.max(520, Math.min(g.w, vw - 16)), h = Math.max(360, Math.min(g.h, vh - MENU_BAR - 8));
   return { w, h, x: Math.max(-w + 120, Math.min(g.x, vw - 120)), y: Math.max(MENU_BAR, Math.min(g.y, vh - 60)) };
 }
+/** Keep a window's bottom edge above the dock: move it up first, then shrink it if it is still too tall. */
+function fitAboveDock(g: { x: number; y: number; w: number; h: number }) {
+  const limit = window.innerHeight - DOCK_SPACE;
+  let { y, h } = g;
+  if (y + h > limit) y = Math.max(MENU_BAR + 8, limit - h);
+  if (y + h > limit) h = Math.max(360, limit - y);
+  return { ...g, y, h };
+}
 function savedGeometry(id: AppId) {
   try {
     const raw = JSON.parse(localStorage.getItem(GEOMETRY_KEY(id)) ?? "null");
-    return raw && typeof raw.w === "number" && typeof raw.x === "number" ? clampGeometry(raw) : null;
+    return raw && typeof raw.w === "number" && typeof raw.x === "number" ? fitAboveDock(clampGeometry(raw)) : null;
   } catch { return null; }
 }
 
@@ -174,6 +182,8 @@ function AppWindow({ win, z, focused }: { win: Win; z: number; focused: boolean 
           if (h < 360) { if (dir.includes("n")) y -= 360 - h; h = 360; }
         }
         next = { ...start, ...clampGeometry({ x, y, w, h }) };
+        // Resizing downwards stops at the dock (dragging a window can still tuck it behind, as on a Mac).
+        if (handle && dir.includes("s")) next.h = Math.max(360, Math.min(next.h, window.innerHeight - DOCK_SPACE - next.y));
         el.style.left = `${next.x}px`; el.style.top = `${next.y}px`; el.style.width = `${next.w}px`; el.style.height = `${next.h}px`;
       };
       const onUp = () => {
