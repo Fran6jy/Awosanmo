@@ -53,7 +53,11 @@ export function FilesPage() {
   const nav = useNavigate();
   const searching = query.trim().length > 0;
   // Finder-style browsing on desktop: sortable columns, list or icon view, click to select, double-click to open.
-  const [sort, setSort] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  const [sort, setSortState] = useState<{ key: SortKey; dir: 1 | -1 }>({ key: "name", dir: 1 });
+  // Picking a sort while searching overrides best-match order until the search changes.
+  const [sortTouched, setSortTouched] = useState(false);
+  const setSort: typeof setSortState = (v) => { setSortTouched(true); setSortState(v); };
+  useEffect(() => { setSortTouched(false); }, [query]);
   const [view, setView] = useState<"list" | "grid">(() => (localStorage.getItem("awosanmo-files-view") === "grid" ? "grid" : "list"));
   useEffect(() => { localStorage.setItem("awosanmo-files-view", view); }, [view]);
   const [uploadMenu, setUploadMenu] = useState(false);
@@ -296,9 +300,11 @@ export function FilesPage() {
 
   const rows = useMemo(() => {
     const list = (files.data ?? []).filter((file) => filter === "all" || previewKind(file) === filter);
+    // While searching, keep the server's best-match-first order unless a column was clicked.
+    if (searching && !sortTouched) return list;
     const value = (f: FileRow) => sort.key === "size" ? f.size : sort.key === "date" ? f.created_at ?? "" : sort.key === "kind" ? previewKind(f) : f.name.toLowerCase();
     return [...list].sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name)) * sort.dir; });
-  }, [files.data, filter, sort]);
+  }, [files.data, filter, sort, searching, sortTouched]);
   const subfolders = useMemo(() => {
     const list = folders.data?.folders ?? [];
     const byDate = sort.key === "date";

@@ -41,3 +41,14 @@ describe("fuzzy file search", () => {
     expect(names("zq")).toEqual([]);
   });
 });
+
+describe("loose matches rank by how much of the word they cover", () => {
+  it("prefers Moana over Manager for 'nana'", () => {
+    const rows = [
+      { name: "Email Marketing Manager.doc" },
+      { name: "Moana.2026.1080p.mkv" },
+    ];
+    expect(rankFiles(rows, "nana")[0]!.name).toMatch(/^Moana/);
+    expect(rankFiles(rows, "mona")[0]!.name).toMatch(/^Moana/);
+  });
+});

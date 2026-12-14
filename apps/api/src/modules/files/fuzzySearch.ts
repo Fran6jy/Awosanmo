@@ -36,6 +36,12 @@ const allowedTypos = (len: number) => (len >= 7 ? 2 : len >= 4 ? 1 : 0);
  * exact 10 · starts with 8 · contains 6 · close typo of the word 4 · close typo of part of it 3
  */
 function scoreWord(q: string, word: string): number {
+  const base = scoreWordBase(q, word);
+  // Tie-break: the more of the word the query covers, the better ("nana" ~ "moana" over "manager").
+  return base && base < 10 ? base + Math.min(q.length / word.length, 1) * 0.9 : base;
+}
+
+function scoreWordBase(q: string, word: string): number {
   if (word === q) return 10;
   if (word.startsWith(q)) return 8;
   if (q.length >= 2 && word.includes(q)) return 6;
