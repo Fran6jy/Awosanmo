@@ -5,18 +5,17 @@ import mime from "mime-types";
 import { config } from "../../config.js";
 import { db } from "../../db/schema.js";
 import { thumbnailPath } from "../media/thumbnails.js";
+import { rankFiles } from "./fuzzySearch.js";
 import { assertQuota } from "../storage/storageService.js";
 
 export function listFiles(userId: string, query?: string, folderId?: string | null) {
   // Search is global across every folder — but only within the user's files.
   if (query?.trim()) {
-    const like = `%${query}%`;
-    return db.prepare(`
-      SELECT * FROM files
-      WHERE user_id = ? AND selected = 1 AND (name LIKE ? OR path LIKE ? OR media_kind LIKE ?)
-      ORDER BY created_at DESC
-      LIMIT 200
-    `).all(userId, like, like, like);
+    // Forgiving search: words in any order, typos tolerated, best match first (see fuzzySearch.ts).
+    const rows = db.prepare(`
+      SELECT * FROM files WHERE user_id = ? AND selected = 1 ORDER BY created_at DESC LIMIT 20000
+    `).all(userId) as Array<{ name: string; path: string | null; media_kind: string | null }>;
+    return rankFiles(rows, query);
   }
   // When a folder is specified, scope to it (null = library root).
   if (folderId !== undefined) {

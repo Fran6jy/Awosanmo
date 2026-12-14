@@ -417,7 +417,7 @@ export function FilesPage() {
               ) : null}
             </div>
           </div>
-          <label className="finder-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search this folder" aria-label="Search files" /></label>
+          <label className="finder-search"><Search /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search all files" aria-label="Search files" /></label>
         </div>
         <div className="finder-actionbar">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
