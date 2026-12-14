@@ -1340,3 +1340,9 @@ body {
   .os-desktop::before { background-size: cover; background-position: center; filter: blur(28px) saturate(1.15) brightness(.85); transform: scale(1.15); }
   .os-desktop::after { background-size: contain; background-position: center 42%; }
 }
+/* Fill the phone screen again (no letterbox); crop centred on the subject, not the photo's middle. */
+@media (max-width: 1023px) {
+  .os-desktop::before { filter: none; transform: none; background-position: 54% center; }
+  .os-desktop::after { display: none; }
+  .os-desktop { background-position: 54% center !important; }
+}
