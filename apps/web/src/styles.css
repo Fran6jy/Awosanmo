@@ -1723,3 +1723,23 @@ body {
   .music-result-action button svg { width: 16px !important; height: 16px !important; }
 }
 .music-result-action button { white-space: nowrap; }
+/* Icon view: fixed-size tiles. The two-line name clamp alone mis-measures under browser zoom,
+   which made tiles shorter than their contents and the names ran into the next row. */
+@media (min-width: 1024px) {
+  .files-list.is-grid { grid-auto-rows: auto; }
+  .files-list.is-grid .files-file-row, .files-list.is-grid .files-folder-row { height: auto !important; min-height: 0; overflow: visible; }
+  .files-list.is-grid .files-file-row > div > span:first-child, .files-list.is-grid .folder-icon { flex: none !important; }
+  .files-list.is-grid .files-name, .files-list.is-grid .files-folder-row button > span { flex: none; height: 2.5em; max-height: 2.5em; overflow: hidden; }
+  .files-list.is-grid .files-file-row > div, .files-list.is-grid .files-folder-row > button { flex: none; }
+}
+/* Music in a narrow window: the toolbar title gives way to the search box, and the
+   extension cards size to the window instead of the screen. */
+.finder-toolbar.music-toolbar { container-type: inline-size; }
+.music-search .finder-search { min-width: 0 !important; }
+@container (max-width: 520px) {
+  .music-title { display: none; }
+  .music-search { justify-content: stretch; }
+  .music-search .finder-search { max-width: none; }
+}
+.music-ext-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
+.music-body { overflow-x: hidden; }
