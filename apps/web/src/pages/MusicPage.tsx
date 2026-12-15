@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { rankFiles } from "../lib/fuzzySearch";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Navigate, useNavigate } from "react-router-dom";
-import { AlertTriangle, Library, Settings2, CheckCircle2, Clock3, Download, ExternalLink, FolderOpen, Loader2, MoreHorizontal, Music2, Pause, Play, RotateCcw, Search, Square, Trash2, Upload, Volume2, X } from "lucide-react";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { AlertTriangle, Library, Settings2, CheckCircle2, Clock3, Download, ExternalLink, FolderOpen, Loader2, MoreHorizontal, Music2, Pause, Play, RotateCcw, Search, SkipBack, SkipForward, Square, Trash2, Upload, Volume2, X } from "lucide-react";
 import { Shell, WindowControls } from "../components/Shell";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
 import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
@@ -85,8 +86,13 @@ export function MusicPage() {
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [playing, setPlaying] = useState<LibraryTrack | null>(null);
-  const [streamSrc, setStreamSrc] = useState("");
-  const [openWith, setOpenWith] = useState(false);
+  const [openWith, setOpenWith] = useState<{ src: string; title: string } | null>(null);
+  const { pathname } = useLocation();
+  const [isPhone, setIsPhone] = useState(() => window.matchMedia("(max-width: 1023px)").matches);
+  // The list being played through, and the next song's address fetched ahead so a locked phone can move on.
+  const queueRef = useRef<LibraryTrack[]>([]);
+  const latest = useRef("");
+  const upNext = useRef<{ id: string; src: string } | null>(null);
   const [paused, setPaused] = useState(true);
   const [position, setPosition] = useState(0);
   const [volume, setVolume] = useState(0.8);
@@ -121,12 +127,25 @@ export function MusicPage() {
   useEffect(() => { if (landed) void qc.invalidateQueries({ queryKey: ["music-library"] }); }, [landed, qc]);
   const installedCount = mornye.data?.providers.filter(provider => provider.installed).length ?? 0;
   useEffect(() => {
-    const audio = audioRef.current;
-    if (!audio || !streamSrc) return;
-    audio.load();
-    void audio.play().then(() => setPaused(false)).catch(() => setPaused(true));
-  }, [streamSrc]);
-  useEffect(() => { if (audioRef.current) audioRef.current.volume = volume; }, [volume]);
+    const query = window.matchMedia("(max-width: 1023px)");
+    const onChange = () => setIsPhone(query.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+  // Phones use their own volume buttons, so the slider is hidden there.
+  useEffect(() => { if (audioRef.current) audioRef.current.volume = isPhone ? 1 : volume; }, [volume, isPhone]);
+  // Starting a video or another sound pauses the music.
+  useEffect(() => {
+    const onPlay = (event: Event) => { if (event.target !== audioRef.current) audioRef.current?.pause(); };
+    document.addEventListener("play", onPlay, true);
+    return () => document.removeEventListener("play", onPlay, true);
+  }, []);
+  // The phone player floats above the tab bar on every page except previews.
+  const showMini = Boolean(playing) && isPhone && !pathname.startsWith("/view/");
+  useEffect(() => {
+    document.documentElement.classList.toggle("has-mini-player", showMini);
+    return () => document.documentElement.classList.remove("has-mini-player");
+  }, [showMini]);
   async function queueDownload(url: string) {
     try {
       await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: downloadQuality }) });
@@ -165,12 +184,75 @@ export function MusicPage() {
     const { streamToken } = await api<{ streamToken: string }>(`/api/stream-token/${track.id}`, { method: "POST" });
     return `${API_URL}/api/stream/${track.id}?st=${encodeURIComponent(streamToken)}`;
   }
-  async function playTrack(track: LibraryTrack) {
-    try { setStreamSrc(await streamFor(track)); setPlaying(track); setPosition(0); }
-    catch (error) { setMessage(error instanceof Error ? error.message : "Could not play this file"); }
+  function toggle() {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (audio.paused) void audio.play().catch(() => setPaused(true)); else audio.pause();
   }
+  async function start(track: LibraryTrack) {
+    const audio = audioRef.current;
+    if (!audio) return;
+    // iPhones only allow sound that starts from the tap itself. load() here unlocks the player before the request below.
+    audio.pause(); audio.load();
+    setPlaying(track); setPosition(0);
+    latest.current = track.id;
+    try {
+      const src = upNext.current?.id === track.id ? upNext.current.src : await streamFor(track);
+      if (latest.current !== track.id) return; // another song was chosen meanwhile
+      audio.src = src;
+      await audio.play();
+    } catch (error) {
+      if (latest.current !== track.id || (error as DOMException).name === "AbortError") return;
+      setPaused(true);
+      if (!(error instanceof DOMException)) setMessage(error instanceof Error ? error.message : "Could not play this file");
+    }
+  }
+  async function playTrack(track: LibraryTrack) {
+    if (playing?.id === track.id && audioRef.current?.src && !audioRef.current.error) { toggle(); return; }
+    queueRef.current = tab === "library" ? libraryTracks : library.data ?? [track];
+    await start(track);
+  }
+  function neighbour(step: number) {
+    const index = queueRef.current.findIndex(item => item.id === playing?.id);
+    return index < 0 ? undefined : queueRef.current[index + step];
+  }
+  function skip(step: number) {
+    const audio = audioRef.current;
+    const track = neighbour(step);
+    if (step < 0 && audio && (audio.currentTime > 3 || !track)) { audio.currentTime = 0; return; }
+    if (track) void start(track);
+  }
+  // Lock screen title, cover and buttons.
+  const controls = useRef({ toggle, skip });
+  controls.current = { toggle, skip };
+  useEffect(() => {
+    const session = navigator.mediaSession;
+    if (!playing) { if (session) session.metadata = null; return; }
+    let active = true;
+    const next = neighbour(1);
+    upNext.current = null;
+    if (next) void streamFor(next).then(src => { if (active) upNext.current = { id: next.id, src }; }).catch(() => undefined);
+    if (session && "MediaMetadata" in window) {
+      const details = { title: playing.title, artist: playing.artist, album: playing.album };
+      session.metadata = new MediaMetadata(details);
+      void authenticatedFetch(`/api/music/library/${playing.id}/cover`).then(async response => {
+        if (!response.ok) return;
+        const blob = await response.blob();
+        const reader = new FileReader();
+        reader.onload = () => { if (active) session.metadata = new MediaMetadata({ ...details, artwork: [{ src: String(reader.result), type: blob.type }] }); };
+        reader.readAsDataURL(blob);
+      }).catch(() => undefined);
+      const handlers: [MediaSessionAction, MediaSessionActionHandler][] = [
+        ["play", () => { void audioRef.current?.play(); }], ["pause", () => audioRef.current?.pause()],
+        ["previoustrack", () => controls.current.skip(-1)], ["nexttrack", () => controls.current.skip(1)],
+        ["seekto", details => { if (audioRef.current && details.seekTime != null) audioRef.current.currentTime = details.seekTime; }],
+      ];
+      for (const [action, handler] of handlers) { try { session.setActionHandler(action, handler); } catch { /* not supported here */ } }
+    }
+    return () => { active = false; };
+  }, [playing?.id]);
   async function showOpenWith(track: LibraryTrack) {
-    try { if (playing?.id !== track.id || !streamSrc) { setStreamSrc(await streamFor(track)); setPlaying(track); } setOpenWith(true); }
+    try { setOpenWith({ src: await streamFor(track), title: track.title }); }
     catch (error) { setMessage(error instanceof Error ? error.message : "Could not open stream"); }
   }
   async function downloadFile(track: LibraryTrack) {
@@ -183,7 +265,7 @@ export function MusicPage() {
     if (!window.confirm(`Delete ${track.name} from Music?`)) return;
     try {
       await api(`/api/music/library/${track.id}`, { method: "DELETE" });
-      if (playing?.id === track.id) { audioRef.current?.pause(); setPlaying(null); setStreamSrc(""); }
+      if (playing?.id === track.id) { latest.current = ""; audioRef.current?.pause(); audioRef.current?.removeAttribute("src"); setPlaying(null); }
       await qc.invalidateQueries({ queryKey: ["music-library"] });
       await qc.invalidateQueries({ queryKey: ["files"] });
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not delete this file"); }
@@ -209,6 +291,8 @@ export function MusicPage() {
       setImportMessage("FLAC import queued for verification."); setFile(null); await imports.refetch();
     } catch (error) { setImportMessage(error instanceof Error ? error.message : "Import failed"); }
   }
+  const duration = playing?.duration || audioRef.current?.duration || 1;
+  const seek = (next: number) => { if (audioRef.current) audioRef.current.currentTime = next; setPosition(next); };
   if (!authed) return <Navigate to="/login" replace />;
   return <Shell>
     <section className="music-window glass mx-auto mb-24 flex w-full max-w-[1240px] flex-col overflow-hidden rounded-2xl border border-white/40 bg-white/85 shadow-2xl backdrop-blur-2xl">
@@ -286,9 +370,19 @@ export function MusicPage() {
         </div>
       </div>
       {running && tab !== "queue" && <div className="music-progress mx-4 mb-3 flex items-center gap-3 rounded-lg px-3 py-2 text-xs"><Loader2 className="h-3.5 w-3.5 animate-spin" /><span className="min-w-0 flex-1 truncate">Downloading <strong>{jobTitle(running)}</strong>{running.artist ? ` · ${running.artist}` : ""}</span><span className="tabular-nums">{elapsed(running.startedAt)}</span><button className="font-semibold text-blue-700" onClick={() => setTab("queue")}>View queue</button></div>}
-      {playing && <div className="music-now-playing flex flex-wrap items-center gap-3 border-t px-4 py-3"><Cover id={playing.id} /><div className="min-w-0 flex-1 sm:max-w-48"><strong className="block truncate text-xs">{playing.title}</strong><span className="music-muted block truncate text-[11px]">{playing.artist}</span><QualityBadge track={playing} compact /></div><button className={secondary} onClick={() => { if (!audioRef.current) return; if (audioRef.current.paused) void audioRef.current.play(); else audioRef.current.pause(); }} aria-label={paused ? "Play" : "Pause"}>{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button><span className="music-muted text-xs">{time(position)}</span><input aria-label="Seek" type="range" min={0} max={playing.duration || audioRef.current?.duration || 1} value={position} onChange={event => { const next = Number(event.target.value); if (audioRef.current) audioRef.current.currentTime = next; setPosition(next); }} className="min-w-28 flex-1 accent-[#2563EB]" /><span className="music-muted text-xs">{time(playing.duration)}</span><Volume2 className="h-4 w-4" /><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={event => setVolume(Number(event.target.value))} className="w-20 accent-[#2563EB]" /><button className={secondary} onClick={() => setOpenWith(true)}>Open stream with…</button><audio ref={audioRef} src={streamSrc} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onError={() => setMessage("This browser could not play the FLAC. Use Open stream with for VLC or another player.")} className="hidden" /></div>}
+      <audio ref={audioRef} onTimeUpdate={event => setPosition(event.currentTarget.currentTime)} onPlay={() => setPaused(false)} onPause={() => setPaused(true)} onEnded={() => { if (neighbour(1)) skip(1); else setPaused(true); }} onError={event => { if (event.currentTarget.getAttribute("src")) setMessage("This browser could not play the FLAC. Use Open stream with for VLC or another player."); }} className="hidden" />
+      {playing && !isPhone && <div className="music-now-playing flex flex-wrap items-center gap-3 border-t px-4 py-3"><Cover key={playing.id} id={playing.id} /><div className="min-w-0 flex-1 sm:max-w-48"><strong className="block truncate text-xs">{playing.title}</strong><span className="music-muted block truncate text-[11px]">{playing.artist}</span><QualityBadge track={playing} compact /></div><button className={secondary} onClick={() => skip(-1)} aria-label="Previous"><SkipBack className="h-4 w-4" /></button><button className={secondary} onClick={toggle} aria-label={paused ? "Play" : "Pause"}>{paused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button><button className={secondary} onClick={() => skip(1)} disabled={!neighbour(1)} aria-label="Next"><SkipForward className="h-4 w-4" /></button><span className="music-muted text-xs">{time(position)}</span><input aria-label="Seek" type="range" min={0} max={duration} value={position} onChange={event => seek(Number(event.target.value))} className="min-w-28 flex-1 accent-[#2563EB]" /><span className="music-muted text-xs">{time(playing.duration)}</span><Volume2 className="h-4 w-4" /><input aria-label="Volume" type="range" min={0} max={1} step={0.01} value={volume} onChange={event => setVolume(Number(event.target.value))} className="w-20 accent-[#2563EB]" /><button className={secondary} onClick={() => void showOpenWith(playing)}>Open stream with…</button></div>}
     </section>
     {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
-    {openWith && streamSrc && <OpenStreamWithModal src={streamSrc} title={playing?.title ?? "Music"} onClose={() => setOpenWith(false)} />}
+    {openWith && <OpenStreamWithModal src={openWith.src} title={openWith.title} onClose={() => setOpenWith(null)} />}
+    {showMini && playing && createPortal(<div className="mini-player" role="region" aria-label="Now playing">
+      <div className="mini-player-row">
+        <button className="mini-player-track" onClick={() => navigate("/music")} aria-label={`${playing.title}, ${playing.artist}. Open Music`}><Cover key={playing.id} id={playing.id} /><span><strong>{playing.title}</strong><small>{playing.artist}</small></span></button>
+        <button onClick={() => skip(-1)} aria-label="Previous"><SkipBack className="h-5 w-5" fill="currentColor" /></button>
+        <button onClick={toggle} aria-label={paused ? "Play" : "Pause"}>{paused ? <Play className="h-6 w-6" fill="currentColor" /> : <Pause className="h-6 w-6" fill="currentColor" />}</button>
+        <button onClick={() => skip(1)} disabled={!neighbour(1)} aria-label="Next"><SkipForward className="h-5 w-5" fill="currentColor" /></button>
+      </div>
+      <div className="mini-player-seek"><span>{time(position) === "—" ? "0:00" : time(position)}</span><input aria-label="Seek" type="range" min={0} max={duration} value={position} onChange={event => seek(Number(event.target.value))} /><span>{time(duration)}</span></div>
+    </div>, document.body)}
   </Shell>;
 }

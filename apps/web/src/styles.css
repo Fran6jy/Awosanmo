@@ -1786,3 +1786,21 @@ body {
     .app-window .viewer-header .viewer-actions > button span { display: none; }
   }
 }
+/* Phone music player: floats above the tab bar on every page but previews. */
+.mini-player { position: fixed; inset: auto 8px calc(62px + env(safe-area-inset-bottom)); z-index: 39; padding: 8px 10px 4px; border: .5px solid rgba(0,0,0,.12); border-radius: 14px; background: rgba(250,250,252,.94); color: #1c1c1e; box-shadow: 0 6px 24px rgba(0,0,0,.18); backdrop-filter: blur(24px) saturate(180%); }
+.mini-player-row { display: flex; align-items: center; gap: 2px; }
+.mini-player-row > button:not(.mini-player-track) { display: grid; flex: none; width: 44px; height: 44px; place-items: center; -webkit-tap-highlight-color: transparent; }
+.mini-player-row > button:disabled { opacity: .3; }
+.mini-player-track { display: flex; min-width: 0; flex: 1; align-items: center; gap: 10px; text-align: left; }
+.mini-player-track > span:last-child { min-width: 0; }
+.mini-player-track strong, .mini-player-track small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mini-player-track strong { font-size: 14px; font-weight: 600; }
+.mini-player-track small { color: #6c6c70; font-size: 12px; }
+.mini-player-seek { display: flex; align-items: center; gap: 8px; color: #6c6c70; font-size: 11px; font-variant-numeric: tabular-nums; }
+.mini-player-seek input { min-width: 0; height: 28px; flex: 1; accent-color: #2563eb; }
+:root[data-theme="dark"] .mini-player { border-color: rgba(255,255,255,.12); background: rgba(44,44,46,.94); color: #fff; }
+:root[data-theme="dark"] .mini-player :is(small, .mini-player-seek) { color: #aeaeb2; }
+@media (max-width: 1023px) {
+  .has-mini-player :is(.finder-window, .music-window, .settings-window, .finder-content) { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
+  .has-mini-player .desktop-command { bottom: calc(170px + env(safe-area-inset-bottom)) !important; }
+}
