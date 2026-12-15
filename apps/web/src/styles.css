@@ -1766,3 +1766,15 @@ body {
   .app-window > .viewer-window .viewer-header { position: static; flex: none; }
   .app-window > .viewer-window .viewer-stage { flex: 1; height: auto; min-height: 0; }
 }
+/* Phone preview header: back on the left, file name in the middle, actions on the right. */
+@media (max-width: 1023px) {
+  .app-window .viewer-header.finder-titlebar { padding: env(safe-area-inset-top) 0 0 !important; flex-wrap: nowrap; }
+  .app-window .viewer-header > div { width: 100%; max-width: none; min-height: 52px; margin: 0; gap: 10px; padding: 6px 12px; }
+  .app-window .viewer-header .viewer-back { flex: none; }
+  .app-window .viewer-header .viewer-meta { display: block; flex: 1; min-width: 0; text-align: center; }
+  .app-window .viewer-header .viewer-meta p:first-child { font-size: 14px; color: var(--app-text); }
+  .app-window .viewer-header .viewer-meta p + p { font-size: 11px; }
+  .app-window .viewer-header .viewer-actions { flex: none; }
+  .app-window .viewer-header .viewer-actions > button { width: 40px; height: 40px; min-height: 40px !important; padding: 0 !important; justify-content: center; }
+  .app-window .viewer-header .viewer-actions > button span { display: none; }
+}
