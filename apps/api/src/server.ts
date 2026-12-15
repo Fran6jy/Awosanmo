@@ -25,6 +25,7 @@ import { getStorageStats, getUserStorageStats } from "./modules/storage/storageS
 import { mediaWorker } from "./modules/media/mediaWorker.js";
 import { fileRoutes } from "./modules/files/routes.js";
 import { downloadFile } from "./modules/files/downloadController.js";
+import { playbackRoutes } from "./modules/playback/routes.js";
 import { subtitleFile } from "./modules/files/subtitleController.js";
 import { thumbnailFile } from "./modules/files/thumbnailController.js";
 import { adminRoutes } from "./modules/admin/routes.js";
@@ -174,6 +175,7 @@ app.post("/api/logout", (req, res) => {
 });
 app.use("/api/torrents", requireAuth, torrentRoutes);
 app.use("/api/files", requireAuth, fileRoutes);
+app.use("/api/playback", requireAuth, playbackRoutes);
 app.use("/api/admin", requireAuth, adminRoutes);
 app.use("/api/search", requireAuth, searchRoutes);
 app.use("/api/uploads", requireAuth, uploadRoutes);

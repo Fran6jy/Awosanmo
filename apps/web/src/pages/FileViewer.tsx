@@ -41,7 +41,11 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
   const playback = useQuery({
     queryKey: ["playback", id],
     queryFn: () => api<Playback>(`/api/playback/${id}`),
-    enabled: Boolean(id) && authed && previewKind(file.data ?? { name: "" }) === "video"
+    enabled: Boolean(id) && authed && previewKind(file.data ?? { name: "" }) === "video",
+    // Always ask for the saved place on opening, never while watching.
+    gcTime: 0,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false
   });
   const subtitleTokens = useQueries({
     queries: (playback.data?.subtitles ?? []).map((subtitle) => ({
@@ -81,8 +85,12 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
     const position = playback.data?.positionSeconds ?? 0;
     if (!video || !position || kind !== "video") return;
     const apply = () => {
-      if (position > 5 && Math.abs(video.currentTime - position) > 5) video.currentTime = position;
+      // Only from the start, so it can't drag back someone already watching; a finished film starts over.
+      const finished = Number.isFinite(video.duration) && position > video.duration - 15;
+      if (position > 5 && video.currentTime < 5 && !finished) video.currentTime = position;
     };
+    // The saved place can arrive after the video's metadata.
+    if (video.readyState >= 1) { apply(); return; }
     video.addEventListener("loadedmetadata", apply, { once: true });
     return () => video.removeEventListener("loadedmetadata", apply);
   }, [kind, playback.data?.positionSeconds, src, hlsUrl]);
