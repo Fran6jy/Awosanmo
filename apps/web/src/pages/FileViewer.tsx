@@ -36,10 +36,8 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
     queryKey: ["stream-token", id],
     queryFn: () => api<{ streamToken: string; expiresIn: number }>(`/api/stream-token/${id}`, { method: "POST" }),
     enabled: Boolean(id) && authed,
-    // A new token changes the video's address and restarts it, so keep one for the whole film (tokens last 6h).
-    staleTime: 5 * 60 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false
+    // A new token changes the video's address and restarts it, so keep each for most of its life.
+    staleTime: (query) => (query.state.data?.expiresIn ?? 3600) * 750
   });
   const playback = useQuery({
     queryKey: ["playback", id],
