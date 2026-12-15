@@ -1804,3 +1804,7 @@ body {
   .has-mini-player :is(.finder-window, .music-window, .settings-window, .finder-content) { padding-bottom: calc(176px + env(safe-area-inset-bottom)); }
   .has-mini-player .desktop-command { bottom: calc(170px + env(safe-area-inset-bottom)) !important; }
 }
+/* Phone windows already leave room for the tab bar; extra page padding showed a strip of wallpaper. */
+@media (max-width: 1023px) {
+  .os-desktop > main:has(> .window-layer > .app-window.is-focused) { padding-bottom: 0 !important; }
+}
