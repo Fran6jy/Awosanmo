@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { useMutation, useQueries, useQuery } from "@tanstack/react-query";
 import Hls from "hls.js";
@@ -9,6 +9,7 @@ import { previewKind } from "../lib/fileTypes";
 import { WindowControls } from "../components/Shell";
 import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
 import { pushToast } from "../components/Toast";
+const PdfPages = lazy(() => import("../components/PdfPages").then((m) => ({ default: m.PdfPages })));
 
 type FileRow = {
   id: string; name: string; path: string; size: number; mime?: string | null; media_kind: string; streamable: number;
@@ -28,6 +29,8 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
   const [externalMenu, setExternalMenu] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
   const [pdfZoom, setPdfZoom] = useState(100);
+  // Phones can't scroll a PDF inside an iframe, so they get pages drawn with PDF.js.
+  const isPhone = typeof window !== "undefined" && window.matchMedia("(max-width: 1023px)").matches;
   const file = useQuery({ queryKey: ["file", id], queryFn: () => api<FileRow>(`/api/files/${id}`), enabled: Boolean(id) && authed });
   const stream = useQuery({
     queryKey: ["stream-token", id],
@@ -216,7 +219,7 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
               <img src={src} alt={meta.name} className="viewer-image h-full w-full min-h-0 min-w-0 object-contain shadow-2xl shadow-black/30" />
             </div>
           ) : null}
-          {src && meta && kind === "pdf" ? <div className="flex h-full flex-col"><ReaderZoom value={pdfZoom} onChange={setPdfZoom} /><iframe title={meta.name} src={`${src}#zoom=${pdfZoom}`} className="min-h-0 flex-1 w-full border-0 bg-white" /></div> : null}
+          {src && meta && kind === "pdf" ? <div className="flex h-full flex-col"><ReaderZoom value={pdfZoom} onChange={setPdfZoom} />{isPhone ? <Suspense fallback={<p className="pdf-pages-msg">Opening PDF…</p>}><PdfPages src={src} zoom={pdfZoom} /></Suspense> : <iframe title={meta.name} src={`${src}#zoom=${pdfZoom}`} className="min-h-0 flex-1 w-full border-0 bg-white" />}</div> : null}
           {src && meta && kind === "text" ? <pre className="max-h-[78vh] overflow-auto whitespace-pre-wrap p-6 font-mono text-sm leading-6 text-slate-100">{text ?? "Loading text preview..."}</pre> : null}
           {src && meta && kind === "epub" ? (
             <EpubReader src={src} title={meta.name} />

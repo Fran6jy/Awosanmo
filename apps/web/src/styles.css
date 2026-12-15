@@ -1749,3 +1749,8 @@ body {
   .files-where { display: block; margin-top: 1px; font-size: 11px; line-height: 1.2; color: #8e8e93; }
   .files-list.is-grid .files-where { display: none; }
 }
+/* Phone PDF reader (PDF.js): a plain scrolling column of pages. */
+.pdf-pages { flex: 1; min-height: 0; overflow: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-x pan-y pinch-zoom; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px; background: #3a3a3c; }
+.pdf-page { flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.pdf-page canvas { display: block; width: 100%; height: 100%; }
+.pdf-pages-msg { margin: 12px auto; color: #c7c7cc; font-size: 13px; text-align: center; }
