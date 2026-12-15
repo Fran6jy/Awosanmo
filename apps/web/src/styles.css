@@ -1754,3 +1754,13 @@ body {
 .pdf-page { flex: none; background: #fff; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
 .pdf-page canvas { display: block; width: 100%; height: 100%; }
 .pdf-pages-msg { margin: 12px auto; color: #c7c7cc; font-size: 13px; text-align: center; }
+/* Zoomed PDF pages: auto margins centre a page that fits but, unlike align-items:center,
+   leave the left edge reachable when it is wider than the screen. */
+.pdf-pages { align-items: flex-start; }
+.pdf-page { margin-inline: auto; }
+/* Phone preview fills exactly the space above the tab bar, so the page behind can't scroll. */
+@media (max-width: 1023px) {
+  .app-window > .viewer-window { position: fixed; inset: 0 0 calc(56px + env(safe-area-inset-bottom)); z-index: 30; display: flex; flex-direction: column; margin: 0; min-height: 0; }
+  .app-window > .viewer-window .viewer-header { position: static; flex: none; }
+  .app-window > .viewer-window .viewer-stage { flex: 1; height: auto; min-height: 0; }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+// The legacy build also runs on older iPhones; the standard one needs iOS 17.4 or later.
+import { getDocument, GlobalWorkerOptions, type PDFDocumentProxy } from "pdfjs-dist/legacy/build/pdf.mjs";
+import workerUrl from "pdfjs-dist/legacy/build/pdf.worker.min.mjs?url";
 
 GlobalWorkerOptions.workerSrc = workerUrl;
 
@@ -8,7 +9,8 @@ GlobalWorkerOptions.workerSrc = workerUrl;
  * Phone PDF reader: draws each page onto a canvas in a normal scrolling column.
  * Phone browsers can't scroll a PDF inside an iframe (iOS shows page one only,
  * Android shows a download button), so we render the pages ourselves.
- * Pages draw as they come near the screen, so long books stay quick.
+ * Pages draw as they come near the screen and are released once far away, so long
+ * books stay quick and don't run the phone out of memory.
  */
 export function PdfPages({ src, zoom }: { src: string; zoom: number }) {
   const [doc, setDoc] = useState<PDFDocumentProxy | null>(null);
@@ -53,11 +55,11 @@ function PdfPage({ doc, number, width, root }: { doc: PDFDocumentProxy; number: 
 
   useEffect(() => {
     const el = holder.current;
-    if (!el || visible) return;
-    const io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) setVisible(true); }, { root, rootMargin: "800px 0px" });
+    if (!el) return;
+    const io = new IntersectionObserver((entries) => setVisible(entries[entries.length - 1]!.isIntersecting), { root, rootMargin: "800px 0px" });
     io.observe(el);
     return () => io.disconnect();
-  }, [root, visible]);
+  }, [root]);
 
   useEffect(() => {
     if (!visible) return;
@@ -74,7 +76,7 @@ function PdfPage({ doc, number, width, root }: { doc: PDFDocumentProxy; number: 
       c.height = Math.floor(viewport.height);
       task = page.render({ canvasContext: c.getContext("2d")!, viewport });
       task.promise.catch(() => undefined);
-    });
+    }).catch(() => undefined);
     return () => { cancelled = true; task?.cancel(); };
   }, [doc, number, visible, width]);
 
