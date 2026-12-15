@@ -459,7 +459,7 @@ socket joins a per-user room, so `torrents:update` and notifications are deliver
 | `MAX_UPLOAD_BYTES` | max direct file upload | 8 GB |
 | `TORRENT_PORT` | swarm peer port | `51413` |
 | `TORRENT_MAX_CONNS` | peer connection cap | `30` |
-| `STREAM_TOKEN_TTL_SECONDS` | media token lifetime | `3600` |
+| `STREAM_TOKEN_TTL_SECONDS` | media token lifetime | `21600` |
 | `MEDIA_SCAN_INTERVAL_SECONDS` / `MEDIA_PROBE_TIMEOUT_SECONDS` | ffprobe worker | `45` / `20` |
 ---
 
