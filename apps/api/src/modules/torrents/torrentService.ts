@@ -272,12 +272,32 @@ export class TorrentService {
     return reannounceTorrent(torrent);
   }
 
+  /** Re-hash what is on disk and fetch any piece that doesn't match, keeping the good ones. */
   forceRecheck(id: string, userId: string) {
-    if (!this.owns(id, userId)) return false;
+    const row = db.prepare("SELECT magnet_uri, status FROM torrents WHERE id = ? AND user_id = ?").get(id, userId) as any;
+    if (!row || HELD_STATUSES.has(row.status) || String(row.magnet_uri).startsWith("local://")) return false;
     const torrent = this.find(id) as any;
-    torrent?.verify?.();
-    db.prepare("UPDATE torrents SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run("checking", id);
-    return Boolean(torrent);
+    if (!torrent) {
+      // Finished torrents are closed; adding one again verifies every piece first.
+      this.start(id, row.magnet_uri, "checking");
+    } else {
+      // Still starting up: it is already verifying.
+      if (!torrent.ready) return true;
+      db.prepare("UPDATE torrents SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run("checking", id);
+      torrent.rescanFiles((error: Error | null) => {
+        if (error || this.find(id) !== torrent) return;
+        this.selectSaved(id, torrent);
+        this.update(id, torrent);
+      });
+    }
+    this.publishStats();
+    return true;
+  }
+
+  private selectSaved(id: string, torrent: Torrent) {
+    const rows = db.prepare("SELECT path FROM files WHERE torrent_id = ? AND selected = 1").all(id) as any[];
+    const selected = new Set(rows.map((file) => file.path));
+    for (const file of torrent.files) if (selected.has(file.path)) file.select();
   }
 
   prioritizeFile(fileId: string) {
@@ -385,13 +405,12 @@ export class TorrentService {
             const { kind, streamable, mimeType } = classifyFile(file.name);
             insert.run(crypto.randomUUID(), id, ownerId, file.name, file.path, file.length, mimeType, kind, streamable, streamable ? "pending" : "ready");
           }
-          const selectedPaths = db.prepare("SELECT path FROM files WHERE torrent_id = ? AND selected = 1").all(id) as any[];
-          if (!waiting) {
-            const selected = new Set(selectedPaths.map((file) => file.path));
-            for (const file of torrent.files) if (selected.has(file.path)) file.select();
-          }
+          if (!waiting) this.selectSaved(id, torrent);
         };
         persistMetadata();
+        // A file is done only once its last piece is verified and written, which can be
+        // after the final "download" event, so completion is checked here too.
+        for (const file of torrent.files) (file as any).on("done", () => this.update(id, torrent));
       } catch (error: any) {
         db.prepare("UPDATE torrents SET status = ?, size = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?").run("error", torrent.length, id);
         if (ownerId) this.notifyUser(ownerId, "notification", { type: "error", title: "Could not add torrent", body: error.message ?? torrent.name });
@@ -429,7 +448,7 @@ export class TorrentService {
     const transfer = this.getSelectedTransfer(id, torrent);
     // A restored selective download may already have every chosen byte even if
     // WebTorrent's `done` event was missed while the process was offline.
-    if (!HELD_STATUSES.has(current?.status) && transfer.selectedBytes > 0 && transfer.downloaded >= transfer.selectedBytes) {
+    if (!HELD_STATUSES.has(current?.status) && transfer.selectedBytes > 0 && transfer.verified) {
       this.completeTorrent(id, torrent);
       return;
     }
@@ -518,15 +537,20 @@ export class TorrentService {
     const selected = new Map(rows.map((row) => [row.path, Number(row.size)]));
     let selectedBytes = 0;
     let downloaded = 0;
+    // Not judged from byte counts: those include pieces still in flight, and closing the
+    // torrent then would discard them and leave blank gaps in the file.
+    let verified = true;
     for (const file of torrent.files) {
       const size = selected.get(file.path);
       if (size === undefined) continue;
       selectedBytes += size;
       downloaded += Math.min(size, Number(file.downloaded ?? 0));
+      if (!(file as any).done) verified = false;
     }
     return {
       selectedBytes,
       downloaded,
+      verified,
       progress: selectedBytes > 0 ? Math.min(1, downloaded / selectedBytes) : 0,
     };
   }
