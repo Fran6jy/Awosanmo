@@ -93,7 +93,11 @@ app.use(compression({
 const pinoHttp = pinoHttpImport as unknown as typeof import("pino-http").default;
 app.use(pinoHttp({ logger }));
 app.use(express.json({ limit: "256kb" }));
-app.use(rateLimit({ windowMs: 60_000, limit: 180 }));
+// Media needs its own allowance: video segments and thumbnails (all behind signed tokens) would
+// otherwise share one with page polling and get refused mid-film. Everything else, logins included, stays strict.
+const isMedia = (req: express.Request) => req.method === "GET" && /^\/api\/(stream|hls|transcode|thumbnail|subtitle)\//.test(req.path);
+app.use(rateLimit({ windowMs: 60_000, limit: 1200, skip: (req) => !isMedia(req) }));
+app.use(rateLimit({ windowMs: 60_000, limit: 180, skip: isMedia }));
 
 app.get("/health", (_req, res) => res.json({ ok: true }));
 app.get("/api/app-config", (_req, res) => res.json({ allowRegistration: config.allowRegistration }));

@@ -34,7 +34,7 @@ export function Dashboard() {
   const [magnetUri, setMagnetUri] = useState("");
     const torrents = useQuery({ queryKey: ["torrents"], queryFn: () => api<Torrent[]>("/api/torrents"), refetchInterval: 15000, enabled: authed });
   const storage = useQuery({ queryKey: ["storage"], queryFn: () => api<StorageStats>("/api/storage"), refetchInterval: 8000, enabled: authed });
-  const urlDownloads = useQuery({ queryKey: ["url-downloads"], queryFn: () => api<UrlDownload[]>("/api/uploads/url"), refetchInterval: 1000, enabled: authed });
+  const urlDownloads = useQuery({ queryKey: ["url-downloads"], queryFn: () => api<UrlDownload[]>("/api/uploads/url"), refetchInterval: (query) => query.state.data?.some((d) => d.status !== "completed" && d.status !== "error") ? 1000 : 15000, enabled: authed });
 
   const add = useMutation({
     mutationFn: (uri: string) => api<AddTorrentResponse>("/api/torrents", { method: "POST", body: JSON.stringify({ magnetUri: uri }) }),

@@ -91,7 +91,8 @@ export function FilesPage() {
   const urlDownloads = useQuery({
     queryKey: ["url-downloads"],
     queryFn: () => api<UrlDownload[]>("/api/uploads/url"),
-    refetchInterval: 1000,
+    // Every second only while something is downloading.
+    refetchInterval: (query) => query.state.data?.some((d) => d.status !== "completed" && d.status !== "error") ? 1000 : 15000,
     enabled: authed,
   });
 
