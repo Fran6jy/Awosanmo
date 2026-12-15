@@ -1778,3 +1778,11 @@ body {
   .app-window .viewer-header .viewer-actions > button { width: 40px; height: 40px; min-height: 40px !important; padding: 0 !important; justify-content: center; }
   .app-window .viewer-header .viewer-actions > button span { display: none; }
 }
+/* Desktop preview header: fit the window, and drop button labels before anything gets cut off. */
+@media (min-width: 1024px) {
+  .app-window .viewer-header.finder-titlebar { container-type: inline-size; grid-template-columns: minmax(0, 1fr) !important; }
+  .app-window .viewer-header > div { width: 100%; min-width: 0; }
+  @container (max-width: 700px) {
+    .app-window .viewer-header .viewer-actions > button span { display: none; }
+  }
+}

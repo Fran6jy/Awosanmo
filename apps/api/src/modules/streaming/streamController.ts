@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { pipeline } from "node:stream";
 import mime from "mime-types";
 import { db } from "../../db/schema.js";
 import { torrentService } from "../torrents/torrentService.js";
@@ -36,11 +37,13 @@ export function streamFile(req: any, res: any) {
 
   if (!range) {
     res.setHeader("Content-Length", stat.size);
-    return fs.createReadStream(diskPath).pipe(res);
+    pipeline(fs.createReadStream(diskPath), res, () => undefined);
+    return;
   }
 
-  // Video seeks pull a bounded window rather than the rest of the file.
-  const parsed = parseByteRange(range, stat.size, STREAM_CHUNK_BYTES);
+  // Browsers pull a bounded window per seek and ask again. External players (?ext=1) expect an
+  // open-ended range to run to the end of the file, and stop with an error if it doesn't.
+  const parsed = parseByteRange(range, stat.size, req.query.ext === "1" ? undefined : STREAM_CHUNK_BYTES);
   if (!parsed) {
     res.setHeader("Content-Range", `bytes */${stat.size}`);
     return res.sendStatus(416);
@@ -49,5 +52,6 @@ export function streamFile(req: any, res: any) {
   res.status(206);
   res.setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
   res.setHeader("Content-Length", end - start + 1);
-  fs.createReadStream(diskPath, { start, end, highWaterMark: 64 * 1024 }).pipe(res);
+  // pipeline closes the file when the player disconnects or seeks; pipe would leave it open.
+  pipeline(fs.createReadStream(diskPath, { start, end, highWaterMark: 64 * 1024 }), res, () => undefined);
 }

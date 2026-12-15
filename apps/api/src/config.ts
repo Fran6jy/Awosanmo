@@ -28,7 +28,7 @@ export const config = {
   torrentMaxConns: Number(process.env.TORRENT_MAX_CONNS ?? 30),
   maxDownloadRate: Number(process.env.MAX_DOWNLOAD_RATE ?? 0),
   maxUploadRate: Number(process.env.MAX_UPLOAD_RATE ?? 64 * 1024),
-  streamTokenTtlSeconds: Number(process.env.STREAM_TOKEN_TTL_SECONDS ?? 60 * 60),
+  streamTokenTtlSeconds: Number(process.env.STREAM_TOKEN_TTL_SECONDS ?? 6 * 60 * 60),
   // Downloads of very large files run for hours; a token that expires mid-way
   // makes any resume fail, so these live much longer than stream tokens.
   downloadTokenTtlSeconds: Number(process.env.DOWNLOAD_TOKEN_TTL_SECONDS ?? 24 * 60 * 60),
