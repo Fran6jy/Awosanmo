@@ -35,8 +35,8 @@ export const config = {
   mediaScanIntervalSeconds: Number(process.env.MEDIA_SCAN_INTERVAL_SECONDS ?? 45),
   mediaProbeTimeoutSeconds: Number(process.env.MEDIA_PROBE_TIMEOUT_SECONDS ?? 20),
   maxTranscodes: Number(process.env.MAX_TRANSCODES ?? 1),
-  // On-the-fly transcode tuned for a 2-vCPU VM (real-time headroom over 1x).
-  transcodeHeight: Number(process.env.TRANSCODE_HEIGHT ?? 720),
+  // On-the-fly transcode tuned for a 1-core ARM VM: 720 lines runs at about 1x and stalls, 540 at about 1.25x.
+  transcodeHeight: Number(process.env.TRANSCODE_HEIGHT ?? 540),
   transcodePreset: process.env.TRANSCODE_PRESET ?? "ultrafast",
   transcodeCrf: Number(process.env.TRANSCODE_CRF ?? 26),
   // Security: open sign-up is OFF by default; the admin creates users otherwise.

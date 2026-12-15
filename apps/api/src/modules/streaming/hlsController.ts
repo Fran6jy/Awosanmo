@@ -47,13 +47,14 @@ function startSession(fileId: string, diskPath: string, startSeg: number): Sessi
   fs.mkdirSync(dir, { recursive: true });
   const proc = spawn("ffmpeg", [
     "-hide_banner", "-loglevel", "error",
-    // Read at ~real-time so the encoder never pegs both vCPUs racing to the end;
-    // it stays a few segments ahead of playback and the idle reaper can stop it.
-    "-re",
+    // Build a 40s lead as fast as the CPU allows, then hold just above real time so the
+    // encoder doesn't race to the end of the film. Plain -re could never build a lead,
+    // so any hiccup stalled playback. Needs ffmpeg 6.1 or later.
+    "-readrate", "1.1", "-readrate_initial_burst", "40",
     "-ss", String(startSeg * SEG_SECONDS),
     "-i", diskPath,
     "-map", "0:v:0", "-map", "0:a:0?", "-sn",
-    "-vf", `scale=-2:${config.transcodeHeight}`,
+    "-vf", `scale=-2:${config.transcodeHeight}:flags=fast_bilinear`,
     "-c:v", "libx264", "-preset", config.transcodePreset, "-tune", "zerolatency", "-crf", String(config.transcodeCrf), "-pix_fmt", "yuv420p",
     // Keyframe exactly every SEG_SECONDS so segment N has identical timing no
     // matter which -ss restart produced it.

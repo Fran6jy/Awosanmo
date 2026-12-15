@@ -10,7 +10,9 @@ FROM deps AS build
 COPY . .
 RUN npm run build
 
-FROM node:22-bookworm-slim AS runtime
+# Debian trixie for ffmpeg 7: it decodes HEVC about twice as fast on ARM as bookworm's 5.1,
+# which is what lets the single-core server transcode faster than real time.
+FROM node:22-trixie-slim AS runtime
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data PORT=4000
 RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg flac tini && rm -rf /var/lib/apt/lists/*

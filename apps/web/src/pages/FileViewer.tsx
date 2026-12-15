@@ -142,7 +142,9 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
     const target = viewerRef.current;
     if (!target) return;
     if (document.fullscreenElement) await document.exitFullscreen();
-    else await target.requestFullscreen();
+    else if (target.requestFullscreen) await target.requestFullscreen();
+    // iPhones can only make the video itself fullscreen.
+    else (mediaRef.current as (HTMLMediaElement & { webkitEnterFullscreen?: () => void }) | null)?.webkitEnterFullscreen?.();
   }
 
   if (!authed) return <Navigate to="/login" replace />;
@@ -185,6 +187,8 @@ export function FileViewer({ fileId }: { fileId?: string } = {}) {
                 onLoadStart={() => setVideoReady(false)}
                 onPlaying={() => setVideoReady(true)}
                 onCanPlay={() => setVideoReady(true)}
+                // iPhones load no frames until play is tapped, so canplay may never come first.
+                onLoadedMetadata={() => setVideoReady(true)}
                 onError={() => {
                   if (!shouldTranscode) setForceTranscode(true);
                 }}
