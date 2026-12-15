@@ -68,6 +68,19 @@ function set(next: State) {
 const subscribe = (l: () => void) => { listeners.add(l); return () => listeners.delete(l); };
 export const useWindows = () => useSyncExternalStore(subscribe, () => state);
 
+// Windows opened while the browser was small keep that size, so refit them when it grows.
+window.addEventListener("resize", () => {
+  if (window.innerWidth < 1024 || !state.wins.length) return;
+  let changed = false;
+  const wins = state.wins.map((w, i) => {
+    const g = savedGeometry(w.id) ?? (w.w < 520 || w.h < 360 ? defaultGeometry(w.id, i) : fitAboveDock(clampGeometry(w)));
+    if (g.x === w.x && g.y === w.y && g.w === w.w && g.h === w.h) return w;
+    changed = true;
+    return { ...w, x: g.x, y: g.y, w: g.w, h: g.h };
+  });
+  if (changed) set({ wins });
+});
+
 function openOrFocus(id: AppId, param?: string) {
   const existing = state.wins.find(w => w.id === id);
   if (existing && state.wins[state.wins.length - 1] === existing && !existing.minimized && existing.param === param) return;
