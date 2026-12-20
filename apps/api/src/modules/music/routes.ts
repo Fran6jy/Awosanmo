@@ -113,7 +113,14 @@ musicRoutes.post("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
   const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES_LOSSLESS"]).default("LOSSLESS") }).safeParse(req.body);
   if (!parsed.success || !allowedMusicUrl(parsed.data.url)) return res.status(400).json({ error: "Use a supported music track, album, or playlist HTTPS URL" });
-  try { res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { ...parsed.data, services: ["ext:qobuz-web", "ext:tidal-web", "ext:deezer"] })); }
+  try {
+    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { status: string; finished_at?: number | null; payload?: { url?: string; items_detail?: { error?: string | null }[] } }[] };
+    const same = (data.jobs ?? []).filter(job => job.payload?.url === parsed.data.url);
+    if (same.some(job => ["queued", "running", "paused"].includes(job.status))) return res.status(409).json({ error: "This link is already in the download queue." });
+    const recentCooldown = same.some(job => job.status === "failed" && job.finished_at && Date.now() / 1000 - job.finished_at < 15 * 60 && job.payload?.items_detail?.some(item => /verification paused|next try in/i.test(item.error ?? "")));
+    if (recentCooldown) return res.status(429).json({ error: "The provider is temporarily unavailable. Try this link again in about 15 minutes." });
+    res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { ...parsed.data, services: ["ext:qobuz-web", "ext:tidal-web", "ext:deezer"] }));
+  }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
 type MornyeItem = { source?: string; status?: string; provider?: string | null; error?: string | null; result?: string | null };
