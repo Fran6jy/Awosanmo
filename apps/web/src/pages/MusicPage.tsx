@@ -10,7 +10,7 @@ import { OpenStreamWithModal } from "../components/OpenStreamWithModal";
 import { API_URL, api, authenticatedFetch, token } from "../lib/api";
 
 type Track = { title: string; artists: string[]; album: string; albumArtist: string; durationMs?: number; isrc?: string; sourceUrl?: string; coverArtUrl?: string };
-type LibraryTrack = { id: string; folderId: string; name: string; title: string; artist: string; album: string; size: number; duration?: number | null; bitDepth: number | null; sampleRate: number | null };
+type LibraryTrack = { id: string; folderId: string; name: string; title: string; artist: string; album: string; size: number; duration?: number | null; bitDepth: number | null; sampleRate: number | null; codec?: string; bitRate?: number | null };
 type Job = { id: string; status: "queued" | "running" | "paused" | "stopping" | "done" | "failed" | "cancelled"; url: string | null; title: string | null; artist: string | null; cover: string | null; provider: string | null; items: number; completed: number; createdAt: number | null; startedAt: number | null; finishedAt: number | null; error: string | null; fileIds: string[]; inLibrary: boolean };
 type Tab = "discover" | "library" | "queue" | "settings";
 type Registry = { extensions: { id: string; display_name: string; category: string }[] };
@@ -20,7 +20,7 @@ const initialRegistry = localStorage.getItem("music-registry-url") && localStora
 const tabs: { id: Tab; label: string; icon: typeof Search }[] = [{ id: "discover", label: "Discover", icon: Search }, { id: "library", label: "Library", icon: Library }, { id: "queue", label: "Downloads", icon: Download }, { id: "settings", label: "Settings", icon: Settings2 }];
 const primary = "music-primary inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45";
 const secondary = "music-secondary inline-flex min-h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-45";
-const isUrl = (value: string) => /^https:\/\/(?:open\.spotify\.com|(?:www\.)?(?:deezer\.com|tidal\.com|qobuz\.com))\//i.test(value);
+const isUrl = (value: string) => /^https:\/\/(?:open\.spotify\.com|music\.youtube\.com|(?:www\.)?(?:deezer\.com|tidal\.com|qobuz\.com))\//i.test(value);
 const ago = (epoch?: number | null) => { if (!epoch) return ""; const s = Math.max(0, Date.now() / 1000 - epoch); return s < 60 ? "just now" : s < 3600 ? `${Math.floor(s / 60)} min ago` : s < 86400 ? `${Math.floor(s / 3600)} h ago` : `${Math.floor(s / 86400)} d ago`; };
 const elapsed = (from?: number | null) => from ? time(Date.now() / 1000 - from) : "";
 const providerName = (id?: string | null) => id ? id.replace(/^ext:/, "").replace(/-web$/, "").replace(/^\w/, c => c.toUpperCase()) : "";
@@ -43,7 +43,7 @@ function Cover({ id, src, large = false }: { id?: string; src?: string; large?: 
   return src || cover ? <img src={src || cover || undefined} alt="" className={`${large ? "aspect-square w-full rounded-xl" : "h-11 w-11 rounded-lg"} shrink-0 object-cover shadow-sm`} loading="lazy" /> : <span className={`grid ${large ? "aspect-square w-full rounded-xl" : "h-11 w-11"} shrink-0 place-items-center rounded-lg bg-blue-100 text-blue-600`}><Music2 className="h-5 w-5" /></span>;
 }
 function QualityBadge({ track, compact = false }: { track: LibraryTrack; compact?: boolean }) {
-  const label = track.bitDepth && track.sampleRate ? `${track.bitDepth}-BIT / ${track.sampleRate / 1000} KHZ FLAC` : "FLAC · unverified";
+  const label = track.codec && track.codec !== "flac" ? `${track.codec.toUpperCase()}${track.bitRate ? ` · ${Math.round(track.bitRate / 1000)} kbps` : ""}` : track.bitDepth && track.sampleRate ? `${track.bitDepth}-BIT / ${track.sampleRate / 1000} KHZ FLAC` : "FLAC · unverified";
   return <span className={`music-quality inline-block max-w-full truncate rounded-md px-1.5 py-0.5 font-semibold ${compact ? "text-[9px]" : "text-[10px]"}`}>{label}</span>;
 }
 function TableHeader() { return <div className="music-grid music-table-head border-y px-5 py-3 text-[10px] font-bold uppercase"><span>Track</span><span>Album</span><span>Quality</span><span>Duration</span><span className="text-right">Actions</span></div>; }
@@ -83,6 +83,7 @@ export function MusicPage() {
   const [submitted, setSubmitted] = useState("");
   const [selected, setSelected] = useState<Track | null>(null);
   const [downloadQuality, setDownloadQuality] = useState<"LOSSLESS" | "HI_RES_LOSSLESS">("HI_RES_LOSSLESS");
+  const [allowLossy, setAllowLossy] = useState(() => localStorage.getItem("music-allow-lossy") === "true");
   const [searchSource, setSearchSource] = useState<"all" | "deezer" | "spotify" | "tidal" | "youtube">("all");
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
@@ -149,7 +150,7 @@ export function MusicPage() {
   }, [showMini]);
   async function queueDownload(url: string) {
     try {
-      await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: downloadQuality }) });
+      await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: downloadQuality, allowLossy }) });
       setMessage("Download added to the queue."); setTab("queue"); setInput("");
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not start download"); }
@@ -170,7 +171,7 @@ export function MusicPage() {
     if (!url) return;
     try {
       // The server hides the old attempt once the same link is queued again, so the row is replaced, not duplicated.
-      await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: "LOSSLESS" }) });
+      await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: "LOSSLESS", allowLossy }) });
       await downloads.refetch();
     } catch (error) { setMessage(error instanceof Error ? error.message : "Could not retry download"); }
   }
@@ -334,7 +335,7 @@ export function MusicPage() {
             <span className="truncate text-sm">{track.album}</span>
             <span>{match ? <QualityBadge track={match} /> : <span className="music-muted text-xs">Catalog result</span>}</span>
             <span className="music-muted text-sm">{time(track.durationMs ? track.durationMs / 1000 : null)}</span>
-            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : track.sourceUrl?.startsWith("https://music.youtube.com/") ? <span className="music-muted text-xs" title="YouTube Music supplies lossy audio; library import is coming next">Search result only</span> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title} as FLAC`} title="Download FLAC"><Download className="h-3.5 w-3.5" /><span>Download</span></button>}</div>
+            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected || (track.sourceUrl.startsWith("https://music.youtube.com/") && !allowLossy)} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title}`} title={track.sourceUrl?.startsWith("https://music.youtube.com/") ? "Download available audio quality" : "Download FLAC"}><Download className="h-3.5 w-3.5" /><span>Download</span></button>}</div>
           </div>;
         })}
       </div>}
@@ -365,7 +366,7 @@ export function MusicPage() {
       </div>}
       {tab === "settings" && <div className="music-body space-y-6 px-5 py-5">
         <section className="music-settings-card space-y-3"><div><h2 className="font-semibold">Installed extensions</h2><p className="music-muted text-sm">{installedCount} packages available in the Mornye sidecar.</p></div><div className="music-ext-grid grid gap-2">{mornye.data?.providers.filter(provider => provider.installed).map(provider => <div key={provider.provider} className="music-extension rounded-lg p-3 text-sm"><strong>{provider.provider.replace(/^ext:/, "").replace(/-web$/, "").replace(/\b\w/g, char => char.toUpperCase())}</strong><small className="mt-1 block text-emerald-700">Installed in Mornye</small></div>)}</div></section>
-        <section className="music-settings-card"><h2 className="font-semibold">Download preferences</h2><p className="music-muted mt-1 text-sm">Provider priority: Qobuz → Tidal → Deezer. Hi-Res Lossless falls back to CD Lossless. Actual quality is verified from each completed file.</p></section>
+        <section className="music-settings-card"><h2 className="font-semibold">Download preferences</h2><p className="music-muted mt-1 text-sm">Provider priority: Qobuz → Tidal → Deezer. Hi-Res Lossless falls back to CD Lossless. Actual quality is verified from each completed file.</p><label className="mt-3 flex items-center gap-2 text-sm"><input type="checkbox" checked={allowLossy} onChange={event => { setAllowLossy(event.target.checked); localStorage.setItem("music-allow-lossy", String(event.target.checked)); }} />Allow lossy fallback from YouTube Music (Opus/M4A)</label></section>
         <section className="music-settings-card space-y-3"><div><h2 className="font-semibold">Extension repository</h2><p className="music-muted text-sm">Python utilities and provider adapters are installed from separate Mornye registries.</p></div><form className="flex flex-wrap gap-2" onSubmit={event => { event.preventDefault(); const url = registryInput.trim(); localStorage.setItem("music-registry-url", url); setRegistryUrl(url); }}><input className="music-field min-w-0 flex-1 rounded-lg px-3 py-2 text-sm" aria-label="Extension registry URL" value={registryInput} onChange={event => setRegistryInput(event.target.value)} /><button className={secondary}>Load registry</button></form><button className={primary} disabled={!registry.data || !mornye.data?.connected || installing} onClick={() => { setInstalling(true); void api("/api/music/registry/install", { method: "POST", body: JSON.stringify({ url: registryUrl }) }).then(async () => { setMessage("Registry installed in Mornye."); await mornye.refetch(); }).catch(error => setMessage(error instanceof Error ? error.message : "Installation failed")).finally(() => setInstalling(false)); }}>{installing ? "Installing…" : "Install registry on server"}</button>{registry.isError && <p className="text-xs text-red-600">Could not load this registry.</p>}<div className="music-ext-grid grid gap-2">{registry.data?.extensions.map(extension => { const installed = mornye.data?.providers.some(provider => provider.provider === `ext:${extension.id}` && provider.installed); return <div key={extension.id} className="music-extension rounded-lg p-3 text-sm"><strong>{extension.display_name}</strong><span className="music-muted ml-2 text-xs">{extension.category}</span><small className={`mt-1 block ${installed ? "text-emerald-700" : "text-amber-700"}`}>{installed ? "Installed" : "Not installed"}</small></div>; })}</div><p className="music-muted text-xs">{installedCount} extensions installed in Mornye.</p></section>
         <section className="music-settings-card space-y-3"><div><h2 className="font-semibold">Import your FLAC</h2><p className="music-muted text-sm">Select a catalog result in Discover, then import a FLAC file to verify and tag it.</p></div><div className="flex flex-wrap items-center gap-2"><input type="file" accept=".flac,audio/flac" onChange={event => setFile(event.target.files?.[0] ?? null)} aria-label="Choose FLAC file" /><button className={primary} disabled={!file || !selected} onClick={() => void importFile()}><Upload className="h-4 w-4" />Import selected track</button></div>{selected && <p className="music-muted text-xs">Selected: {selected.title} · {selected.artists.join(", ")}</p>}{importMessage && <p role="status" className="text-sm">{importMessage}</p>}{imports.data?.map(job => <div key={job.id} className="flex justify-between gap-2 border-t pt-2 text-xs"><span className="truncate">{(JSON.parse(job.metadata_json) as Track).title}</span><span>{job.status}{job.error ? ` · ${job.error}` : ""}</span></div>)}</section>
       </div>}

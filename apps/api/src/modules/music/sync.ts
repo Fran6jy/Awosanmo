@@ -5,7 +5,7 @@ import { db } from "../../db/schema.js";
 import { logger } from "../../logger.js";
 import { ensureFolderPath } from "../folders/folderService.js";
 import { torrentService, uploadsDirFor } from "../torrents/torrentService.js";
-import { verifyFlac } from "./flac.js";
+import { verifyFlac, verifyLossyAudio } from "./flac.js";
 
 const sourceRoot = path.resolve(config.dataDir, "music-downloads");
 let scanning = false;
@@ -22,7 +22,7 @@ async function scanFolder(folder: string, userId: string, depth = 0): Promise<vo
   for (const entry of entries) {
     const source = path.join(folder, entry.name);
     if (entry.isDirectory()) { await scanFolder(source, userId, depth + 1); continue; }
-    if (!entry.isFile() || !entry.name.toLowerCase().endsWith(".flac")) continue;
+    if (!entry.isFile() || !/\.(flac|m4a|mp3|opus)$/i.test(entry.name)) continue;
     const actual = await fs.realpath(source).catch(() => "");
     if (!actual.startsWith(sourceRoot + path.sep)) continue;
     const stat = await fs.stat(actual);
@@ -30,14 +30,15 @@ async function scanFolder(folder: string, userId: string, depth = 0): Promise<vo
     const prior = db.prepare("SELECT file_id FROM music_synced_files WHERE source_path = ?").get(source) as { file_id: string } | undefined;
     if (prior) continue;
     if (rejected.get(source) === stat.mtimeMs) continue;
-    try { await verifyFlac(actual, undefined, { allowMissingMd5: true }); }
-    catch (error) { rejected.set(source, stat.mtimeMs); logger.warn({ error: error instanceof Error ? error.message : String(error), source }, "Skipping unverified Mornye FLAC"); continue; }
+    try { if (/\.flac$/i.test(entry.name)) await verifyFlac(actual, undefined, { allowMissingMd5: true }); else await verifyLossyAudio(actual); }
+    catch (error) { rejected.set(source, stat.mtimeMs); logger.warn({ error: error instanceof Error ? error.message : String(error), source }, "Skipping unverified Mornye audio"); continue; }
     const uploadDir = uploadsDirFor(userId);
     await fs.mkdir(uploadDir, { recursive: true });
     const basename = safeName(entry.name);
-    const stem = path.basename(basename, ".flac");
+    const extension = path.extname(basename);
+    const stem = path.basename(basename, extension);
     let target = path.join(uploadDir, basename);
-    for (let n = 1; await fs.stat(target).then(() => true, () => false); n++) target = path.join(uploadDir, `${stem} (${n}).flac`);
+    for (let n = 1; await fs.stat(target).then(() => true, () => false); n++) target = path.join(uploadDir, `${stem} (${n})${extension}`);
     try { await fs.link(actual, target); }
     catch (error: any) { if (error?.code !== "EXDEV") throw error; await fs.copyFile(actual, target); }
     try {
@@ -46,7 +47,7 @@ async function scanFolder(folder: string, userId: string, depth = 0): Promise<vo
         const record = torrentService.registerUpload({ relativeName: path.basename(target), displayName: basename, size: stat.size, folderId: folder?.id }, userId);
         db.prepare("INSERT INTO music_synced_files (source_path, source_size, source_mtime, file_id) VALUES (?, ?, ?, ?)").run(source, stat.size, stat.mtimeMs, record.id);
       })();
-      logger.info({ source, target }, "Mornye FLAC added to Files/Music");
+      logger.info({ source, target }, "Mornye audio added to Files/Music");
     } catch (error) { await fs.rm(target, { force: true }); throw error; }
   }
 }

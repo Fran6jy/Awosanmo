@@ -6,7 +6,7 @@ import path from "node:path";
 import multer from "multer";
 import { config } from "../../config.js";
 import { db } from "../../db/schema.js";
-import { safeMusicPath, tagVerifiedFlac, readStreamInfo, readFlacPicture } from "./flac.js";
+import { safeMusicPath, tagVerifiedFlac, readStreamInfo, readFlacPicture, readLossyInfo } from "./flac.js";
 import { getOwnedFile, getDiskPath, deleteFile } from "../files/fileService.js";
 import { searchCatalog } from "./catalog.js";
 import { DEFAULT_REGISTRY, readRegistry } from "./registry.js";
@@ -111,15 +111,18 @@ musicRoutes.get("/mornye/status", async (req: any, res) => {
 });
 musicRoutes.post("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
-  const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES_LOSSLESS"]).default("LOSSLESS") }).safeParse(req.body);
+  const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES_LOSSLESS"]).default("LOSSLESS"), allowLossy: z.boolean().default(false) }).safeParse(req.body);
   if (!parsed.success || !allowedMusicUrl(parsed.data.url)) return res.status(400).json({ error: "Use a supported music track, album, or playlist HTTPS URL" });
+  const youtube = new URL(parsed.data.url).hostname === "music.youtube.com";
+  if (youtube && !parsed.data.allowLossy) return res.status(400).json({ error: "Enable lossy audio to download from YouTube Music." });
   try {
     const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { status: string; finished_at?: number | null; payload?: { url?: string; items_detail?: { error?: string | null }[] } }[] };
     const same = (data.jobs ?? []).filter(job => job.payload?.url === parsed.data.url);
     if (same.some(job => ["queued", "running", "paused"].includes(job.status))) return res.status(409).json({ error: "This link is already in the download queue." });
     const recentCooldown = same.some(job => job.status === "failed" && job.finished_at && Date.now() / 1000 - job.finished_at < 15 * 60 && job.payload?.items_detail?.some(item => /verification paused|next try in/i.test(item.error ?? "")));
     if (recentCooldown) return res.status(429).json({ error: "The provider is temporarily unavailable. Try this link again in about 15 minutes." });
-    res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { ...parsed.data, services: ["ext:qobuz-web", "ext:tidal-web", "ext:deezer"] }));
+    const services = youtube ? ["ext:ytmusic-spotiflac"] : ["ext:qobuz-web", "ext:tidal-web", "ext:deezer", ...(parsed.data.allowLossy ? ["ext:ytmusic-spotiflac"] : [])];
+    res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { url: parsed.data.url, quality: youtube ? "LOSSLESS" : parsed.data.quality, services }));
   }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
@@ -216,16 +219,18 @@ musicRoutes.delete("/mornye/downloads/finished", async (req: any, res) => {
 musicRoutes.get("/library", async (req: any, res) => {
   const rows = db.prepare(`SELECT f.*, s.source_path FROM files f JOIN folders d ON d.id = f.folder_id
     LEFT JOIN music_synced_files s ON s.file_id = f.id
-    WHERE f.user_id = ? AND f.selected = 1 AND d.user_id = ? AND d.name = 'Music' AND d.parent_id IS NULL AND lower(f.name) LIKE '%.flac'
+    WHERE f.user_id = ? AND f.selected = 1 AND d.user_id = ? AND d.name = 'Music' AND d.parent_id IS NULL AND (lower(f.name) LIKE '%.flac' OR lower(f.name) LIKE '%.m4a' OR lower(f.name) LIKE '%.mp3' OR lower(f.name) LIKE '%.opus')
     ORDER BY f.created_at DESC LIMIT 200`).all(req.user.id, req.user.id) as any[];
   const result = await Promise.all(rows.map(async row => {
-    const info = await readStreamInfo(getDiskPath(row)).catch(() => null);
+    const lossless = /\.flac$/i.test(row.name);
+    const info = lossless ? await readStreamInfo(getDiskPath(row)).catch(() => null) : null;
+    const lossy = lossless ? null : await readLossyInfo(getDiskPath(row)).catch(() => null);
     const parts = row.source_path ? path.relative(path.resolve(config.dataDir, "music-downloads"), row.source_path).split(path.sep) : [];
-    const artist = parts.length >= 2 ? parts[0] : row.name.replace(/\.flac$/i, "").split(" - ").at(-1) ?? "Unknown artist";
+    const artist = parts.length >= 2 ? parts[0] : row.name.replace(/\.(flac|m4a|mp3|opus)$/i, "").split(" - ").at(-1) ?? "Unknown artist";
     const album = parts.length >= 2 ? parts[1] : "Music";
-    const stem = row.name.replace(/\.flac$/i, "");
+    const stem = row.name.replace(/\.(flac|m4a|mp3|opus)$/i, "");
     const title = stem.endsWith(` - ${artist}`) ? stem.slice(0, -artist.length - 3) : stem;
-    return { id: row.id, folderId: row.folder_id, name: row.name, title, artist, album, size: row.size, duration: info?.sampleRate ? info.totalSamples / info.sampleRate : row.duration, bitDepth: info?.bitDepth ?? null, sampleRate: info?.sampleRate ?? null };
+    return { id: row.id, folderId: row.folder_id, name: row.name, title, artist, album, size: row.size, duration: info?.sampleRate ? info.totalSamples / info.sampleRate : lossy?.duration ?? row.duration, bitDepth: info?.bitDepth ?? null, sampleRate: info?.sampleRate ?? lossy?.sampleRate ?? null, codec: lossless ? "flac" : lossy?.codec ?? path.extname(row.name).slice(1), bitRate: lossy?.bitRate ?? null };
   }));
   res.json(result);
 });

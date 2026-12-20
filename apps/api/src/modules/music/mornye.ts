@@ -15,6 +15,6 @@ export async function mornyeRequest(path: string, method = "GET", body?: unknown
 export function allowedMusicUrl(value: string): boolean {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && ["open.spotify.com", "deezer.com", "www.deezer.com", "tidal.com", "listen.tidal.com", "play.qobuz.com"].includes(url.hostname);
+    return url.protocol === "https:" && ["open.spotify.com", "deezer.com", "www.deezer.com", "tidal.com", "listen.tidal.com", "play.qobuz.com", "music.youtube.com"].includes(url.hostname);
   } catch { return false; }
 }

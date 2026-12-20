@@ -1,7 +1,25 @@
 import { open, rename, rm, mkdir, copyFile } from "node:fs/promises";
 import path from "node:path";
 import { spawn } from "node:child_process";
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import type { TrackMetadata } from "./types.js";
+const execFileAsync = promisify(execFile);
+export async function readLossyInfo(file: string) {
+  const { stdout } = await execFileAsync("ffprobe", ["-v", "error", "-show_entries", "stream=codec_name,sample_rate,bit_rate:format=duration,bit_rate", "-of", "json", file], { timeout: 30000, maxBuffer: 65536 });
+  const data = JSON.parse(stdout) as { streams?: { codec_name?: string; sample_rate?: string; bit_rate?: string }[]; format?: { duration?: string; bit_rate?: string } };
+  const stream = data.streams?.find(item => ["aac", "mp3", "opus"].includes(item.codec_name ?? ""));
+  if (!stream) throw new Error("Unsupported or invalid lossy audio");
+  const duration = Number(data.format?.duration);
+  if (!Number.isFinite(duration) || duration <= 0) throw new Error("Invalid audio duration");
+  const bitRate = Number(stream.bit_rate || data.format?.bit_rate);
+  return { codec: stream.codec_name!, duration, bitRate: Number.isFinite(bitRate) && bitRate > 0 ? bitRate : null, sampleRate: Number(stream.sample_rate) || null };
+}
+export async function verifyLossyAudio(file: string) {
+  const info = await readLossyInfo(file);
+  await run("ffmpeg", ["-v", "error", "-xerror", "-i", file, "-f", "null", "-"]);
+  return info;
+}
 
 export async function readStreamInfo(file: string) {
   const handle = await open(file, "r");
