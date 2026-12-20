@@ -285,5 +285,18 @@ musicRoutes.get("/mornye/files/download", async (req: any, res) => {
 musicRoutes.get("/search", async (req, res) => {
   const query = z.string().trim().min(1).max(300).safeParse(req.query.q);
   if (!query.success) return res.status(400).json({ error: "Invalid query" });
-  res.json(await searchCatalog(query.data));
+  const source = z.enum(["all", "deezer", "spotify", "tidal", "youtube"]).safeParse(req.query.source ?? "all");
+  if (!source.success) return res.status(400).json({ error: "Invalid search source" });
+  if (source.data === "all") return res.json(await searchCatalog(query.data));
+  if (source.data === "deezer") return res.json(await searchCatalog(query.data, "deezer"));
+  const ids = { spotify: "spotify", tidal: "tidal-web", youtube: "ytmusic-spotiflac" } as const;
+  try {
+    const data = await mornyeRequest("/api/search_provider", "POST", [query.data, 40, ids[source.data]], 30000) as { result?: { tracks?: { title?: string; name?: string; artists?: string | string[]; artist?: string; album?: string; album_name?: string; duration_ms?: number; isrc?: string; cover?: string; images?: string; external_url?: string; external_urls?: string }[] } };
+    res.json((data.result?.tracks ?? []).filter(track => track.title || track.name).map(track => ({
+      title: track.title ?? track.name, artists: Array.isArray(track.artists) ? track.artists : [track.artist || track.artists || "Unknown artist"],
+      album: track.album_name ?? track.album ?? "Unknown album", albumArtist: track.artist || (Array.isArray(track.artists) ? track.artists[0] : track.artists) || "Unknown artist",
+      durationMs: track.duration_ms, isrc: track.isrc, coverArtUrl: track.cover ?? track.images,
+      sourceUrl: track.external_url ?? track.external_urls,
+    })));
+  } catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Search source unavailable" }); }
 });

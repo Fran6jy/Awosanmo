@@ -83,6 +83,7 @@ export function MusicPage() {
   const [submitted, setSubmitted] = useState("");
   const [selected, setSelected] = useState<Track | null>(null);
   const [downloadQuality, setDownloadQuality] = useState<"LOSSLESS" | "HI_RES_LOSSLESS">("HI_RES_LOSSLESS");
+  const [searchSource, setSearchSource] = useState<"all" | "deezer" | "spotify" | "tidal" | "youtube">("all");
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [playing, setPlaying] = useState<LibraryTrack | null>(null);
@@ -111,7 +112,7 @@ export function MusicPage() {
     if (!libraryQuery.trim()) return all;
     return rankFiles(all.map(t => ({ ...t, name: `${t.title} ${t.artist}`, path: t.album, media_kind: null })), libraryQuery, 1000);
   }, [library.data, libraryQuery]);
-  const search = useQuery({ queryKey: ["music-search", submitted], queryFn: () => api<Track[]>(`/api/music/search?q=${encodeURIComponent(submitted)}`), enabled: authed && Boolean(submitted) });
+  const search = useQuery({ queryKey: ["music-search", submitted, searchSource], queryFn: () => api<Track[]>(`/api/music/search?q=${encodeURIComponent(submitted)}&source=${searchSource}`), enabled: authed && Boolean(submitted) });
   const registry = useQuery({ queryKey: ["music-registry", registryUrl], queryFn: () => api<Registry>(`/api/music/registry?url=${encodeURIComponent(registryUrl)}`), enabled: authed && tab === "settings" });
   const imports = useQuery({ queryKey: ["music-imports"], queryFn: () => api<{ id: string; metadata_json: string; status: string; error?: string }[]>("/api/music/imports"), enabled: authed && tab === "settings", refetchInterval: 3000 });
   const jobs = downloads.data?.jobs ?? [];
@@ -310,6 +311,7 @@ export function MusicPage() {
       <div className="finder-toolbar music-toolbar">
         <h1 className="music-title">{tabs.find(item => item.id === tab)?.label}</h1>
         {tab === "library" ? <div className="music-search"><label className="finder-search min-w-[180px] flex-1"><Search /><input value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} placeholder="Search your music" aria-label="Search your music" />{libraryQuery && <button type="button" className="music-search-clear" onClick={() => setLibraryQuery("")} aria-label="Clear search"><X className="h-3.5 w-3.5" /></button>}</label></div> : <form className="music-search" onSubmit={event => { event.preventDefault(); submitInput(); }}>
+          <select aria-label="Search source" className={secondary} value={searchSource} onChange={event => setSearchSource(event.target.value as typeof searchSource)}><option value="all">All catalogs</option><option value="deezer">Deezer</option><option value="spotify">Spotify</option><option value="tidal">Tidal</option><option value="youtube">YouTube Music</option></select>
           <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder="Search or paste music link..." aria-label="Search or paste a music URL" /></label>
           <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res</option><option value="LOSSLESS">CD quality</option></select>
           {isUrl(input.trim()) && <button type="submit" className={primary}><Download className="h-4 w-4" />Download</button>}
@@ -332,7 +334,7 @@ export function MusicPage() {
             <span className="truncate text-sm">{track.album}</span>
             <span>{match ? <QualityBadge track={match} /> : <span className="music-muted text-xs">Catalog result</span>}</span>
             <span className="music-muted text-sm">{time(track.durationMs ? track.durationMs / 1000 : null)}</span>
-            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title} as FLAC`} title="Download FLAC"><Download className="h-3.5 w-3.5" /><span>Download</span></button>}</div>
+            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : track.sourceUrl?.startsWith("https://music.youtube.com/") ? <span className="music-muted text-xs" title="YouTube Music supplies lossy audio; library import is coming next">Search result only</span> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title} as FLAC`} title="Download FLAC"><Download className="h-3.5 w-3.5" /><span>Download</span></button>}</div>
           </div>;
         })}
       </div>}

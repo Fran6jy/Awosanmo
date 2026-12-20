@@ -37,10 +37,10 @@ const key = (t: TrackMetadata) => `${tokenize(t.title).join(" ")}|${tokenize(t.a
  * tolerated. Tracks the catalogs returned that don't match every typed word still follow,
  * since the catalogs correct spellings we can't.
  */
-export async function searchCatalog(query: string): Promise<TrackMetadata[]> {
+export async function searchCatalog(query: string, source: "all" | "deezer" = "all"): Promise<TrackMetadata[]> {
   // "Artist - Title" works as well as "title artist".
   const cleaned = query.replace(/\s+[-–—]\s+/g, " ").trim();
-  const [a, b] = await Promise.allSettled([deezer(cleaned), itunes(cleaned)]);
+  const [a, b] = await Promise.allSettled([deezer(cleaned), source === "deezer" ? Promise.resolve([] as TrackMetadata[]) : itunes(cleaned)]);
   const merged: TrackMetadata[] = [];
   const seen = new Set<string>();
   const lists = [a, b].map(r => r.status === "fulfilled" ? r.value : []);
