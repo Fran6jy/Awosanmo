@@ -84,7 +84,7 @@ export function MusicPage() {
   const [selected, setSelected] = useState<Track | null>(null);
   const [downloadQuality, setDownloadQuality] = useState<"LOSSLESS" | "HI_RES_LOSSLESS">("HI_RES_LOSSLESS");
   const [allowLossy, setAllowLossy] = useState(() => localStorage.getItem("music-allow-lossy") === "true");
-  const [searchSource, setSearchSource] = useState<"all" | "deezer" | "spotify" | "tidal" | "youtube">("all");
+  const [searchSource, setSearchSource] = useState<"all" | "deezer" | "spotify" | "tidal" | "youtube" | "archive">("all");
   const [message, setMessage] = useState("");
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const [playing, setPlaying] = useState<LibraryTrack | null>(null);
@@ -148,7 +148,17 @@ export function MusicPage() {
     document.documentElement.classList.toggle("has-mini-player", showMini);
     return () => document.documentElement.classList.remove("has-mini-player");
   }, [showMini]);
+  const [archivePending, setArchivePending] = useState("");
   async function queueDownload(url: string) {
+    if (url.startsWith("https://archive.org/download/")) {
+      setArchivePending(url);
+      try {
+        const result = await api<{ title: string }>("/api/music/archive/downloads", { method: "POST", body: JSON.stringify({ url }) });
+        setMessage(result.title + " downloaded and verified. Library indexing may take 30 seconds.");
+      } catch (error) { setMessage(error instanceof Error ? error.message : "Archive download failed"); }
+      finally { setArchivePending(""); }
+      return;
+    }
     try {
       await api("/api/music/mornye/downloads", { method: "POST", body: JSON.stringify({ url, quality: downloadQuality, allowLossy }) });
       setMessage("Download added to the queue."); setTab("queue"); setInput("");
@@ -179,7 +189,8 @@ export function MusicPage() {
     const value = input.trim();
     if (!value) return;
     setMessage("");
-    if (isUrl(value)) void queueDownload(value);
+    if (value.startsWith("https://archive.org/details/")) { setSearchSource("archive"); setSubmitted(value); setTab("discover"); }
+    else if (isUrl(value)) void queueDownload(value);
     else { setSubmitted(value); setTab("discover"); }
   }
   async function streamFor(track: LibraryTrack) {
@@ -312,14 +323,15 @@ export function MusicPage() {
       <div className="finder-toolbar music-toolbar">
         <h1 className="music-title">{tabs.find(item => item.id === tab)?.label}</h1>
         {tab === "library" ? <div className="music-search"><label className="finder-search min-w-[180px] flex-1"><Search /><input value={libraryQuery} onChange={event => setLibraryQuery(event.target.value)} placeholder="Search your music" aria-label="Search your music" />{libraryQuery && <button type="button" className="music-search-clear" onClick={() => setLibraryQuery("")} aria-label="Clear search"><X className="h-3.5 w-3.5" /></button>}</label></div> : <form className="music-search" onSubmit={event => { event.preventDefault(); submitInput(); }}>
-          <select aria-label="Search source" className={secondary} value={searchSource} onChange={event => setSearchSource(event.target.value as typeof searchSource)}><option value="all">All catalogs</option><option value="deezer">Deezer</option><option value="spotify">Spotify</option><option value="tidal">Tidal</option><option value="youtube">YouTube Music</option></select>
-          <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder="Search or paste music link..." aria-label="Search or paste a music URL" /></label>
-          <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res</option><option value="LOSSLESS">CD quality</option></select>
+          <select aria-label="Search source" className={secondary} value={searchSource} onChange={event => setSearchSource(event.target.value as typeof searchSource)}><option value="all">All catalogs</option><option value="deezer">Deezer</option><option value="spotify">Spotify</option><option value="tidal">Tidal</option><option value="youtube">YouTube Music</option><option value="archive">Internet Archive</option></select>
+          <label className="finder-search min-w-[180px] flex-1"><Search /><input value={input} onChange={event => setInput(event.target.value)} placeholder={searchSource === "archive" ? "Search Musopen or paste an Archive item link" : "Search or paste music link..."} aria-label="Search or paste a music URL" /></label>
+          {searchSource === "archive" ? <span className="music-muted">Original FLAC</span> : <select aria-label="Audio quality" className={secondary} value={downloadQuality} onChange={event => setDownloadQuality(event.target.value as "LOSSLESS" | "HI_RES_LOSSLESS")}><option value="HI_RES_LOSSLESS">Hi-Res</option><option value="LOSSLESS">CD quality</option></select>}
           {isUrl(input.trim()) && <button type="submit" className={primary}><Download className="h-4 w-4" />Download</button>}
         </form>}
       </div>
       {message && <div role="status" className="music-notice mx-4 mt-3 rounded-lg px-3 py-2 text-sm">{message}<button className="ml-3 underline" onClick={() => setMessage("")}>Dismiss</button></div>}
       {tab === "discover" && <div className="music-body">
+        {searchSource === "archive" && <p className="music-muted p-3 text-sm">Search Musopen classical recordings by composer or title, or paste an archive.org/details/ link for a downloadable Creative Commons or Live Music Archive album.</p>}
         {submitted && <TableHeader />}
         {search.isLoading && <Empty>Searching the catalog…</Empty>}
         {search.isError && <Empty>Search failed. Try again.</Empty>}
@@ -335,7 +347,7 @@ export function MusicPage() {
             <span className="truncate text-sm">{track.album}</span>
             <span>{match ? <QualityBadge track={match} /> : <span className="music-muted text-xs">Catalog result</span>}</span>
             <span className="music-muted text-sm">{time(track.durationMs ? track.durationMs / 1000 : null)}</span>
-            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : <button className={primary} disabled={!track.sourceUrl || !mornye.data?.connected || (track.sourceUrl.startsWith("https://music.youtube.com/") && !allowLossy)} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title}`} title={track.sourceUrl?.startsWith("https://music.youtube.com/") ? "Download available audio quality" : "Download FLAC"}><Download className="h-3.5 w-3.5" /><span>Download</span></button>}</div>
+            <div className="music-result-action flex items-center justify-end gap-2">{match ? <button className={primary} aria-label={`Play ${track.title}`} onClick={event => { event.stopPropagation(); void playTrack(match); }}><Play className="h-3.5 w-3.5" /><span>Play</span></button> : <button className={primary} disabled={!track.sourceUrl || (track.sourceUrl.startsWith("https://archive.org/") ? !!archivePending : !mornye.data?.connected) || (track.sourceUrl.startsWith("https://music.youtube.com/") && !allowLossy)} onClick={event => { event.stopPropagation(); if (track.sourceUrl) void queueDownload(track.sourceUrl); }} aria-label={`Download ${track.title}`} title={track.sourceUrl?.startsWith("https://music.youtube.com/") ? "Download available audio quality" : "Download FLAC"}><Download className="h-3.5 w-3.5" /><span>{archivePending && archivePending === track.sourceUrl ? "Downloading…" : "Download"}</span></button>}</div>
           </div>;
         })}
       </div>}
@@ -360,7 +372,7 @@ export function MusicPage() {
         {finishedJobs.length > 0 && <QueueSection label="Recent">{finishedJobs.map(job => { const track = library.data?.find(item => job.fileIds.includes(item.id)); return <QueueRow key={job.id} job={job}>
           {track && <button className={`${primary} music-queue-play`} onClick={() => void playTrack(track)} aria-label={`Play ${track.title}`}><Play className="h-3.5 w-3.5" /><span className="music-btn-label">Play</span></button>}
           {job.inLibrary && <button className={`${secondary} hidden sm:inline-flex`} onClick={() => setTab("library")}>Library</button>}
-          {["failed", "cancelled"].includes(job.status) && job.url && <button className={secondary} onClick={() => void retryCdLossless(job)}><RotateCcw className="h-3.5 w-3.5" />Retry in CD quality</button>}
+          {["failed", "cancelled"].includes(job.status) && job.url && <button className={secondary} onClick={() => void retryCdLossless(job)}><RotateCcw className="h-3.5 w-3.5" />{job.url.startsWith("https://music.youtube.com/") ? "Retry YouTube Music" : "Retry in CD quality"}</button>}
           <button className="music-dismiss" onClick={() => void clearFinishedDownloads([job.id])} aria-label={`Remove ${jobTitle(job)} from the queue`} title="Remove from queue"><X className="h-4 w-4" /></button>
         </QueueRow>; })}</QueueSection>}
       </div>}

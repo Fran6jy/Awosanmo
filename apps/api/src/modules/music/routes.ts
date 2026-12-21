@@ -1,3 +1,5 @@
+import { searchArchive, downloadArchive } from "./archive.js";
+import { availableProviders, verificationPause } from "./providers.js";
 import { Router } from "express";
 import { z } from "zod";
 import { randomUUID } from "node:crypto";
@@ -109,6 +111,13 @@ musicRoutes.get("/mornye/status", async (req: any, res) => {
   try { const data = await mornyeRequest("/api/v1/extensions") as { providers?: unknown[] }; res.json({ connected: true, providers: data.providers ?? [] }); }
   catch (error) { res.status(502).json({ connected: false, error: error instanceof Error ? error.message : "Mornye unavailable" }); }
 });
+musicRoutes.post("/archive/downloads", async (req: any, res) => {
+  if (req.user.role !== "admin") return res.sendStatus(403);
+  const url = z.string().max(2000).safeParse(req.body?.url);
+  if (!url.success) return res.sendStatus(400);
+  try { res.json(await downloadArchive(url.data)); }
+  catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Archive download failed" }); }
+});
 musicRoutes.post("/mornye/downloads", async (req: any, res) => {
   if (req.user.role !== "admin") return res.sendStatus(403);
   const parsed = z.object({ url: z.string().max(2000), quality: z.enum(["LOSSLESS", "HI_RES_LOSSLESS"]).default("LOSSLESS"), allowLossy: z.boolean().default(false) }).safeParse(req.body);
@@ -116,12 +125,11 @@ musicRoutes.post("/mornye/downloads", async (req: any, res) => {
   const youtube = new URL(parsed.data.url).hostname === "music.youtube.com";
   if (youtube && !parsed.data.allowLossy) return res.status(400).json({ error: "Enable lossy audio to download from YouTube Music." });
   try {
-    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: { status: string; finished_at?: number | null; payload?: { url?: string; items_detail?: { error?: string | null }[] } }[] };
+    const data = await mornyeRequest("/api/v1/downloads") as { jobs?: MornyeJob[] };
     const same = (data.jobs ?? []).filter(job => job.payload?.url === parsed.data.url);
     if (same.some(job => ["queued", "running", "paused"].includes(job.status))) return res.status(409).json({ error: "This link is already in the download queue." });
-    const recentCooldown = same.some(job => job.status === "failed" && job.finished_at && Date.now() / 1000 - job.finished_at < 15 * 60 && job.payload?.items_detail?.some(item => /verification paused|next try in/i.test(item.error ?? "")));
-    if (recentCooldown) return res.status(429).json({ error: "The download service is blocked right now, so retrying won’t help yet." });
-    const services = youtube ? ["ext:ytmusic-spotiflac"] : ["ext:qobuz-web", "ext:tidal-web", "ext:deezer", ...(parsed.data.allowLossy ? ["ext:ytmusic-spotiflac"] : [])];
+    const services = availableProviders(youtube, parsed.data.allowLossy, same);
+    if (!services.length) return res.status(429).json({ error: "Provider verification is paused. Try again in 15 minutes." });
     res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { url: parsed.data.url, quality: youtube ? "LOSSLESS" : parsed.data.quality, services }));
   }
   catch (error) { res.status(502).json({ error: error instanceof Error ? error.message : "Mornye unavailable" }); }
@@ -153,7 +161,8 @@ function syncedFileFor(result?: string | null) {
 }
 function friendlyError(job: MornyeJob) {
   const raw = job.error ?? job.payload?.items_detail?.find(item => item.error)?.error ?? "";
-  if (/verification paused|turnstile|next try in/i.test(raw)) return "Download service is blocked right now.";
+  if (verificationPause.test(raw)) return "Provider verification paused. Retry to try other available sources.";
+  if (/HTTP 403/i.test(raw)) return "The provider refused access to this track (HTTP 403).";
   if (/503|unavailable/i.test(raw)) return "The provider is temporarily unavailable.";
   if (/not found|no (?:hi-?res )?source|no match/i.test(raw)) return "No provider had this track at the requested quality.";
   if (/utilities/i.test(raw)) return "A required Mornye extension was missing when this ran.";
@@ -291,8 +300,13 @@ musicRoutes.get("/mornye/files/download", async (req: any, res) => {
 musicRoutes.get("/search", async (req, res) => {
   const query = z.string().trim().min(1).max(300).safeParse(req.query.q);
   if (!query.success) return res.status(400).json({ error: "Invalid query" });
-  const source = z.enum(["all", "deezer", "spotify", "tidal", "youtube"]).safeParse(req.query.source ?? "all");
+  const source = z.enum(["all", "deezer", "spotify", "tidal", "youtube", "archive"]).safeParse(req.query.source ?? "all");
   if (!source.success) return res.status(400).json({ error: "Invalid search source" });
+  if (source.data === "archive") {
+    try { res.json(await searchArchive(query.data)); }
+    catch { res.status(502).json({ error: "Archive search unavailable" }); }
+    return;
+  }
   if (source.data === "all") return res.json(await searchCatalog(query.data));
   if (source.data === "deezer") return res.json(await searchCatalog(query.data, "deezer"));
   const ids = { spotify: "spotify", tidal: "tidal-web", youtube: "ytmusic-spotiflac" } as const;
