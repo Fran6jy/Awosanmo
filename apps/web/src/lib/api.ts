@@ -70,7 +70,7 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: { "Content-Type": "application/json", ...init.headers },
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw new Error(errorText(await res.text()));
   if (res.status === 204) return undefined as T;
   const contentType = res.headers.get("content-type") ?? "";
   if (!contentType.includes("application/json")) return undefined as T;
@@ -146,7 +146,7 @@ export async function uploadTorrentFile(file: File): Promise<{ id: string; selec
     forceLogin();
     throw new Error("Session expired");
   }
-  if (!res.ok) throw new Error(await res.text());
+  if (!res.ok) throw new Error(errorText(await res.text()));
   return res.json();
 }
 
@@ -155,4 +155,12 @@ export async function addByUrl(url: string): Promise<{ accepted: boolean; id: st
     method: "POST",
     body: JSON.stringify({ url }),
   });
+}
+
+/** The server sends {"error":"…"}; show people the sentence, not the JSON. */
+function errorText(body: string) {
+  try {
+    const error = (JSON.parse(body) as { error?: unknown }).error;
+    return typeof error === "string" ? error : body;
+  } catch { return body; }
 }

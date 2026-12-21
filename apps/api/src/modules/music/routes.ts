@@ -120,7 +120,7 @@ musicRoutes.post("/mornye/downloads", async (req: any, res) => {
     const same = (data.jobs ?? []).filter(job => job.payload?.url === parsed.data.url);
     if (same.some(job => ["queued", "running", "paused"].includes(job.status))) return res.status(409).json({ error: "This link is already in the download queue." });
     const recentCooldown = same.some(job => job.status === "failed" && job.finished_at && Date.now() / 1000 - job.finished_at < 15 * 60 && job.payload?.items_detail?.some(item => /verification paused|next try in/i.test(item.error ?? "")));
-    if (recentCooldown) return res.status(429).json({ error: "The provider is temporarily unavailable. Try this link again in about 15 minutes." });
+    if (recentCooldown) return res.status(429).json({ error: "The download service is blocked right now, so retrying won’t help yet." });
     const services = youtube ? ["ext:ytmusic-spotiflac"] : ["ext:qobuz-web", "ext:tidal-web", "ext:deezer", ...(parsed.data.allowLossy ? ["ext:ytmusic-spotiflac"] : [])];
     res.status(202).json(await mornyeRequest("/api/v1/downloads", "POST", { url: parsed.data.url, quality: youtube ? "LOSSLESS" : parsed.data.quality, services }));
   }
@@ -153,6 +153,7 @@ function syncedFileFor(result?: string | null) {
 }
 function friendlyError(job: MornyeJob) {
   const raw = job.error ?? job.payload?.items_detail?.find(item => item.error)?.error ?? "";
+  if (/verification paused|turnstile|next try in/i.test(raw)) return "Download service is blocked right now.";
   if (/503|unavailable/i.test(raw)) return "The provider is temporarily unavailable.";
   if (/not found|no (?:hi-?res )?source|no match/i.test(raw)) return "No provider had this track at the requested quality.";
   if (/utilities/i.test(raw)) return "A required Mornye extension was missing when this ran.";
