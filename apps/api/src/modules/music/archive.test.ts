@@ -14,3 +14,12 @@ test("restricted and unlicensed items are excluded", () => {
   expect(archiveTracks("example", { metadata: {}, files: [file] })).toEqual([]);
   expect(archiveTracks("example", { metadata: { ...metadata, "access-restricted-item": "true" }, files: [file] })).toEqual([]);
 });
+
+test("public audio uses the original recording, never derived previews", () => {
+  const metadata = { creator: "Example Artist", mediatype: "audio", collection: ["hiphopmixtapes"] };
+  const original = { ...file, source: "original", name: "Track.mp3" };
+  const tracks = archiveTracks("album", { metadata, files: [original, { ...original, name: "Track.m4a" },
+    { ...original, source: "derivative" }, { ...original, private: true }] });
+  expect(tracks.map(t => t.extension)).toEqual([".mp3", ".m4a"]);
+  expect(tracks[0].albumArtist).toBe("Example Artist");
+});
