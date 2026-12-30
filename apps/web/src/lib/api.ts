@@ -132,6 +132,26 @@ export async function downloadZip(selection: string[] | { folderId: string }): P
   window.location.href = `${API_URL}/api/zip?token=${encodeURIComponent(zipToken)}`;
 }
 
+/** Prepare a stable ZIP before handing its link to a download manager. */
+export async function prepareFolderZipLink(folderId: string): Promise<string> {
+  const { zipToken } = await api<{ zipToken: string }>("/api/files/zip-token", {
+    method: "POST",
+    body: JSON.stringify({ folderId, resumable: true }),
+  });
+  const url = new URL(API_URL + "/api/zip?token=" + encodeURIComponent(zipToken), window.location.href);
+  const status = new URL(url);
+  status.searchParams.set("status", "1");
+  for (;;) {
+    const response = await fetch(status, { cache: "no-store" });
+    if (response.status === 204) return url.href;
+    if (response.status !== 202) {
+      const result = await response.json().catch(() => null);
+      throw new Error(result?.error ?? "Could not prepare ZIP");
+    }
+    await new Promise(resolve => setTimeout(resolve, 2000));
+  }
+}
+
 /** Upload a .torrent file, which the server adds to the swarm. */
 export async function uploadTorrentFile(file: File): Promise<{ id: string; selectionRequired?: boolean }> {
   const form = new FormData();

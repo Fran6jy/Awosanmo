@@ -3,7 +3,7 @@ import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, ArrowUpDown, CheckSquare, ChevronDown, ChevronRight, LayoutGrid, List as ListIcon, ClipboardPaste, Copy, Download, Eye, FileArchive, FileText, Film, Filter, Folder, FolderOpen, FolderPlus, FolderInput, FolderUp, Home, Image as ImageIcon, Link2, Music, Pencil, Scissors, Search, Trash2, Upload, X } from "lucide-react";
 import { Shell, WindowControls } from "../components/Shell";
-import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip } from "../lib/api";
+import { API_URL, addByUrl, api, authenticatedFetch, token, uploadFile, uploadTorrentFile, downloadZip, prepareFolderZipLink } from "../lib/api";
 import { pushToast } from "../components/Toast";
 import { requestTorrentFileSelection } from "../components/TorrentFilePicker";
 import { ContextMenu, type MenuItem } from "../components/ContextMenu";
@@ -224,6 +224,17 @@ export function FilesPage() {
         { label: "Download as ZIP", icon: FileArchive, onClick: () => {
           void downloadZip({ folderId: folder.id }).catch((error: Error) =>
             pushToast({ type: "error", title: "ZIP failed", body: error.message.slice(0, 120) }));
+        } },
+        { label: "Copy ZIP link", icon: Copy, onClick: () => {
+          pushToast({ type: "success", title: "Preparing ZIP link" });
+          void prepareFolderZipLink(folder.id).then(async url => {
+            try {
+              await navigator.clipboard.writeText(url);
+              pushToast({ type: "success", title: "ZIP link copied", body: "Paste it into FDM. The link expires in 24 hours." });
+            } catch {
+              window.prompt("Copy this ZIP link into FDM. It expires in 24 hours.", url);
+            }
+          }).catch((error: Error) => pushToast({ type: "error", title: "ZIP link failed", body: error.message }));
         } },
         { label: "Cut", icon: Scissors, onClick: () => setClipboard({ mode: "cut", kind: "folder", id: folder.id }) },
         { label: "Copy", icon: Copy, onClick: () => setClipboard({ mode: "copy", kind: "folder", id: folder.id }) },
