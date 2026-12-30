@@ -23,7 +23,7 @@ const tickets = new Map<string, Ticket>();
 const TTL_MS = 5 * 60 * 1000;
 const RESUME_TTL_MS = 24 * 60 * 60 * 1000;
 type Prepared = { file: string; name: string; state: "pending" | "ready" | "failed" };
-let preparing = 0;
+let preparationQueue = Promise.resolve();
 
 function removeTicket(token: string, ticket: Ticket) {
   tickets.delete(token);
@@ -31,17 +31,20 @@ function removeTicket(token: string, ticket: Ticket) {
 }
 
 export function prepareFolderZip(folder: Folder, userId: string) {
-  if (preparing >= 1 || [...tickets.values()].filter(ticket => ticket.prepared?.state === "ready").length >= 8) {
-    throw new Error("ZIP preparation is busy. Try again later.");
+  let pending = 0;
+  for (const [token, ticket] of tickets) {
+    if (ticket.prepared?.state !== "pending") continue;
+    if (ticket.userId === userId && !Array.isArray(ticket.selection) && ticket.selection.folderId === folder.id) return token;
+    pending++;
   }
+  if (pending >= 8) throw new Error("Eight ZIPs are waiting. Try again when one finishes.");
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "awosanmo-zip-"));
   const token = createZipTicket({ folderId: folder.id }, userId);
   const ticket = tickets.get(token)!;
   const prepared: Prepared = { file: path.join(dir, "archive.zip"), name: safeName(folder.name) + ".zip", state: "pending" };
   ticket.prepared = prepared;
   ticket.expires = Date.now() + RESUME_TTL_MS;
-  preparing++;
-  void (async () => {
+  preparationQueue = preparationQueue.then(async () => {
     const { bavail, bsize } = await fs.promises.statfs(dir);
     const budget = Math.min(20 * 1024 ** 3, Math.max(0, bavail * bsize - 512 * 1024 ** 2));
     let bytes = 0;
@@ -65,11 +68,11 @@ export function prepareFolderZip(folder: Folder, userId: string) {
     }
     prepared.state = "ready";
     ticket.expires = Date.now() + RESUME_TTL_MS;
-  })().catch(async () => {
+  }).catch(async () => {
     prepared.state = "failed";
     ticket.expires = Date.now() + TTL_MS;
     await fs.promises.rm(dir, { recursive: true, force: true }).catch(() => {});
-  }).finally(() => { preparing--; });
+  });
   return token;
 }
 
