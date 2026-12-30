@@ -221,6 +221,10 @@ export function FilesPage() {
       y: e.clientY,
       items: [
         { label: "Open", icon: FolderOpen, onClick: () => setFolderId(folder.id) },
+        { label: "Download as ZIP", icon: FileArchive, onClick: () => {
+          void downloadZip({ folderId: folder.id }).catch((error: Error) =>
+            pushToast({ type: "error", title: "ZIP failed", body: error.message.slice(0, 120) }));
+        } },
         { label: "Cut", icon: Scissors, onClick: () => setClipboard({ mode: "cut", kind: "folder", id: folder.id }) },
         { label: "Copy", icon: Copy, onClick: () => setClipboard({ mode: "copy", kind: "folder", id: folder.id }) },
         "divider",

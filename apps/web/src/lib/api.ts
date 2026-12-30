@@ -124,10 +124,10 @@ export function uploadFile(
 }
 
 /** Request a zip of the given file ids and start the download via navigation. */
-export async function downloadZip(ids: string[]): Promise<void> {
+export async function downloadZip(selection: string[] | { folderId: string }): Promise<void> {
   const { zipToken } = await api<{ zipToken: string }>("/api/files/zip-token", {
     method: "POST",
-    body: JSON.stringify({ ids }),
+    body: JSON.stringify(Array.isArray(selection) ? { ids: selection } : selection),
   });
   window.location.href = `${API_URL}/api/zip?token=${encodeURIComponent(zipToken)}`;
 }

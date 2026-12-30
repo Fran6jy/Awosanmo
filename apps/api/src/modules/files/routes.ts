@@ -1,3 +1,4 @@
+import { getFolder } from "../folders/folderService.js";
 import { Router } from "express";
 import { z } from "zod";
 import { copyFiles, deleteFile, getOwnedFile, listFiles, renameFile } from "./fileService.js";
@@ -50,6 +51,11 @@ fileRoutes.post("/copy", (req: any, res) => {
 });
 
 fileRoutes.post("/zip-token", (req: any, res) => {
+  if (req.body?.folderId !== undefined) {
+    const { folderId } = z.object({ folderId: z.string().min(1).max(120) }).parse(req.body);
+    if (!getFolder(folderId, req.user.id)) return res.sendStatus(404);
+    return res.json({ zipToken: createZipTicket({ folderId }, req.user.id) });
+  }
   const body = bulkSchema.parse(req.body);
   res.json({ zipToken: createZipTicket(body.ids, req.user.id) });
 });
