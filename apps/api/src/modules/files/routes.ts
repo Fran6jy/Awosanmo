@@ -3,7 +3,7 @@ import { Router } from "express";
 import { z } from "zod";
 import { copyFiles, deleteFile, getOwnedFile, listFiles, renameFile } from "./fileService.js";
 import { moveFiles } from "../folders/folderService.js";
-import { createZipTicket, prepareFolderZip } from "./zipController.js";
+import { createZipTicket } from "./zipController.js";
 
 const renameSchema = z.object({ name: z.string().min(1).max(180) });
 const bulkSchema = z.object({ ids: z.array(z.string()).min(1).max(500) });
@@ -52,13 +52,8 @@ fileRoutes.post("/copy", (req: any, res) => {
 
 fileRoutes.post("/zip-token", (req: any, res) => {
   if (req.body?.folderId !== undefined) {
-    const { folderId, resumable } = z.object({ folderId: z.string().min(1).max(120), resumable: z.boolean().optional() }).parse(req.body);
-    const folder = getFolder(folderId, req.user.id);
-    if (!folder) return res.sendStatus(404);
-    if (resumable) {
-      try { return res.status(202).json({ zipToken: prepareFolderZip(folder, req.user.id) }); }
-      catch (error) { return res.status(503).json({ error: (error as Error).message }); }
-    }
+    const { folderId } = z.object({ folderId: z.string().min(1).max(120) }).parse(req.body);
+    if (!getFolder(folderId, req.user.id)) return res.sendStatus(404);
     return res.json({ zipToken: createZipTicket({ folderId }, req.user.id) });
   }
   const body = bulkSchema.parse(req.body);
