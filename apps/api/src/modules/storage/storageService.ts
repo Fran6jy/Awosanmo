@@ -23,6 +23,7 @@ export function getStorageStats() {
     used,
     available: disk.bavail * disk.bsize,
     total: disk.blocks * disk.bsize,
+    diskUsed: (disk.blocks - disk.bfree) * disk.bsize,
     dataDir: root
   };
 }
