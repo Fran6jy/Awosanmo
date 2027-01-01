@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { pipeline } from "node:stream/promises";
+import { pipeline as pipeResponse } from "node:stream";
 import { Router } from "express";
 import mime from "mime-types";
 import { config } from "../../config.js";
@@ -123,8 +124,8 @@ function sendFile(req: any, res: any, node: Node | null) {
   let start = 0, end = size - 1;
   if (range) { start = range[1] ? Number(range[1]) : 0; end = range[2] ? Math.min(Number(range[2]), end) : end; if (start > end) return res.status(416).setHeader("Content-Range", `bytes */${size}`).end(); res.status(206).setHeader("Content-Range", `bytes ${start}-${end}/${size}`); }
   res.setHeader("Content-Length", String(end - start + 1));
-  if (req.method === "HEAD") return res.end();
-  fs.createReadStream(diskPath, { start, end }).pipe(res);
+  if (req.method === "HEAD" || size === 0) return res.end();
+  pipeResponse(fs.createReadStream(diskPath, { start, end }), res, () => undefined);
 }
 function mkcol(res: any, userId: string, segments: string[], existing: Node | null) {
   if (existing) return res.status(405).end();

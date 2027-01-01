@@ -1,3 +1,4 @@
+import { pipeline as pipeResponse } from "node:stream";
 import fs from "node:fs";
 import path from "node:path";
 import { getFile, resolveDiskPath } from "./fileService.js";
@@ -14,5 +15,5 @@ export function subtitleFile(req: any, res: any) {
   if (!fs.existsSync(diskPath)) return res.status(404).json({ error: "Subtitle is not available" });
   res.setHeader("Content-Type", ext === ".vtt" ? "text/vtt; charset=utf-8" : "application/x-subrip; charset=utf-8");
   res.setHeader("Cache-Control", "private, max-age=300");
-  fs.createReadStream(diskPath, { highWaterMark: 32 * 1024 }).pipe(res);
+  pipeResponse(fs.createReadStream(diskPath, { highWaterMark: 32 * 1024 }), res, () => undefined);
 }

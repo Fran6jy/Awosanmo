@@ -1,3 +1,4 @@
+import { pipeline as pipeResponse } from "node:stream";
 import fs from "node:fs";
 import mime from "mime-types";
 import { getFile, resolveDiskPath } from "./fileService.js";
@@ -36,7 +37,7 @@ export function downloadFile(req: any, res: any) {
 
   if (!range) {
     res.setHeader("Content-Length", stat.size);
-    return fs.createReadStream(diskPath, { highWaterMark: 64 * 1024 }).pipe(res);
+    return pipeResponse(fs.createReadStream(diskPath, { highWaterMark: 64 * 1024 }), res, () => undefined);
   }
 
   const parsed = parseByteRange(range, stat.size);
@@ -49,5 +50,5 @@ export function downloadFile(req: any, res: any) {
   res.status(206);
   res.setHeader("Content-Range", `bytes ${start}-${end}/${stat.size}`);
   res.setHeader("Content-Length", end - start + 1);
-  return fs.createReadStream(diskPath, { start, end, highWaterMark: 64 * 1024 }).pipe(res);
+  return pipeResponse(fs.createReadStream(diskPath, { start, end, highWaterMark: 64 * 1024 }), res, () => undefined);
 }

@@ -1,9 +1,13 @@
+import { createServer, get } from "node:http";
+import { once } from "node:events";
+import type { AddressInfo } from "node:net";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { db, migrate } from "../db/schema.js";
 import { register } from "../modules/auth/auth.js";
+import { downloadFile } from "../modules/files/downloadController.js";
 import { getOwnedFile, listFiles, deleteFile, renameFile } from "../modules/files/fileService.js";
 import { copyFolder, createFolder, ensureFolderPath, getFolder, listFolders, moveFiles } from "../modules/folders/folderService.js";
 import { config } from "../config.js";
@@ -40,6 +44,48 @@ beforeEach(async () => {
 });
 
 describe("file isolation", () => {
+  it("closes the disk stream when a ranged download disconnects", async () => {
+    const id = seedFile(alice, "interrupted-download.bin");
+    const { torrent_id } = getOwnedFile(id, alice);
+    const dir = path.join(config.dataDir, "downloads", torrent_id);
+    const file = path.join(dir, "interrupted-download.bin");
+    fs.mkdirSync(dir, { recursive: true });
+    fs.closeSync(fs.openSync(file, "w"));
+    fs.truncateSync(file, 32 * 1024 ** 2);
+    const createReadStream = fs.createReadStream;
+    let sourceClosed: Promise<unknown> | undefined;
+    const spy = vi.spyOn(fs, "createReadStream").mockImplementation((...args) => {
+      const source = createReadStream(...args);
+      if (args[0] === path.resolve(file)) sourceClosed = new Promise(resolve => source.once("close", resolve));
+      return source;
+    });
+    const server = createServer((req, res) => {
+      const response = Object.assign(res, { status(code: number) { res.statusCode = code; return response; } });
+      downloadFile(Object.assign(req, { params: { id } }), response);
+    });
+    try {
+      server.listen(0, "127.0.0.1");
+      await once(server, "listening");
+      const { port } = server.address() as AddressInfo;
+      await new Promise<void>((resolve, reject) => {
+        get({ hostname: "127.0.0.1", port, headers: { Range: "bytes=0-" } }, response => {
+          response.once("data", () => {
+            response.destroy();
+            if (response.statusCode === 206) resolve();
+            else reject(new Error("Expected a partial response"));
+          });
+        }).on("error", reject);
+      });
+      expect(sourceClosed).toBeDefined();
+      await sourceClosed;
+    } finally {
+      spy.mockRestore();
+      server.closeAllConnections();
+      server.close();
+      fs.rmSync(file, { force: true });
+    }
+  });
+
   it("only lists a user's own files", () => {
     seedFile(alice, "alice-movie.mkv");
     seedFile(bob, "bob-doc.pdf");

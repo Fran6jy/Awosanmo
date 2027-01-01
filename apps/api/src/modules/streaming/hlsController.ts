@@ -1,3 +1,4 @@
+import { pipeline as pipeResponse } from "node:stream";
 import { spawn, type ChildProcess } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
@@ -204,7 +205,7 @@ export async function hlsSegment(req: any, res: Response) {
     if (segmentReady(current, seg)) {
       res.setHeader("Content-Type", "video/mp2t");
       res.setHeader("Cache-Control", "no-store");
-      fs.createReadStream(path.join(current.dir, name)).pipe(res);
+      pipeResponse(fs.createReadStream(path.join(current.dir, name)), res, () => undefined);
       return;
     }
     if (current.exited) return res.status(404).end();

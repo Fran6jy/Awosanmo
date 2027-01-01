@@ -1,3 +1,4 @@
+import { pipeline as pipeResponse } from "node:stream";
 import fs from "node:fs";
 import { db } from "../../db/schema.js";
 import { resolveDiskPath } from "./fileService.js";
@@ -12,7 +13,7 @@ export function thumbnailFile(req: any, res: any) {
   if (generated && fs.existsSync(generated)) {
     res.setHeader("Content-Type", "image/jpeg");
     res.setHeader("Cache-Control", "private, max-age=3600");
-    return fs.createReadStream(generated).pipe(res);
+    return pipeResponse(fs.createReadStream(generated), res, () => undefined);
   }
 
   if (file.media_kind === "image") {
@@ -20,7 +21,7 @@ export function thumbnailFile(req: any, res: any) {
     if (fs.existsSync(diskPath)) {
       res.setHeader("Content-Type", file.mime ?? "image/jpeg");
       res.setHeader("Cache-Control", "private, max-age=3600");
-      return fs.createReadStream(diskPath).pipe(res);
+      return pipeResponse(fs.createReadStream(diskPath), res, () => undefined);
     }
   }
 
