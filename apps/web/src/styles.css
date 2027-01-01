@@ -1808,3 +1808,16 @@ body {
 @media (max-width: 1023px) {
   .os-desktop > main:has(> .window-layer > .app-window.is-focused) { padding-bottom: 0 !important; }
 }
+
+
+.files-folder-row > .folder-select-checkbox { display: none; }
+@media (max-width: 1023px) {
+  body.files-selecting .files-folder-row {
+    grid-template-columns: 22px minmax(0, 1fr) auto !important;
+  }
+  body.files-selecting .files-folder-row > .folder-select-checkbox {
+    display: block;
+    width: 22px;
+    height: 22px;
+  }
+}

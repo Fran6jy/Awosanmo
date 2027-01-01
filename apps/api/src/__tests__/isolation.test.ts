@@ -9,7 +9,7 @@ import { db, migrate } from "../db/schema.js";
 import { register } from "../modules/auth/auth.js";
 import { downloadFile } from "../modules/files/downloadController.js";
 import { getOwnedFile, listFiles, deleteFile, renameFile } from "../modules/files/fileService.js";
-import { copyFolder, createFolder, ensureFolderPath, getFolder, listFolders, moveFiles } from "../modules/folders/folderService.js";
+import { copyFolder, createFolder, ensureFolderPath, getFolder, listFolders, moveFiles, moveFolders } from "../modules/folders/folderService.js";
 import { config } from "../config.js";
 import { getUserStorageStats, releaseQuota, reserveQuota, withQuotaAllocation } from "../modules/storage/storageService.js";
 import { torrentService } from "../modules/torrents/torrentService.js";
@@ -84,6 +84,21 @@ describe("file isolation", () => {
       server.close();
       fs.rmSync(file, { force: true });
     }
+  });
+
+  it("moves folders atomically and keeps their children attached", () => {
+    const first = createFolder("First", null, alice);
+    const second = createFolder("Second", null, alice);
+    const child = createFolder("Child", second.id, alice);
+    const target = createFolder("Target", null, alice);
+    const otherUser = createFolder("Other", null, bob);
+    expect(() => moveFolders([first.id, second.id], child.id, alice)).toThrow();
+    expect(getFolder(first.id, alice)?.parent_id).toBeNull();
+    expect(() => moveFolders([first.id, otherUser.id], target.id, alice)).toThrow();
+    expect(getFolder(first.id, alice)?.parent_id).toBeNull();
+    expect(moveFolders([first.id, second.id], target.id, alice)).toBe(2);
+    expect(listFolders(target.id, alice).map(folder => folder.id)).toEqual([first.id, second.id]);
+    expect(getFolder(child.id, alice)?.parent_id).toBe(second.id);
   });
 
   it("only lists a user's own files", () => {

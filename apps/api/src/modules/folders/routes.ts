@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { copyFolder, createFolder, deleteFolder, folderPath, listFolders, moveFolder, renameFolder } from "./folderService.js";
+import { copyFolder, createFolder, deleteFolder, folderPath, listFolders, moveFolder, moveFolders, renameFolder } from "./folderService.js";
 
 const createSchema = z.object({ name: z.string().min(1).max(120), parentId: z.string().nullable().optional() });
 const renameSchema = z.object({ name: z.string().min(1).max(120) });
@@ -34,6 +34,15 @@ folderRoutes.patch("/:id", (req: any, res) => {
   const folder = renameFolder(req.params.id, body.name, req.user.id);
   if (!folder) return res.status(404).json({ error: "Folder not found" });
   res.json(folder);
+});
+
+folderRoutes.post("/move", (req: any, res) => {
+  const body = moveSchema.extend({ ids: z.array(z.string().min(1)).min(1).max(500) }).parse(req.body);
+  try {
+    res.json({ moved: moveFolders(body.ids, body.parentId, req.user.id) });
+  } catch (error: any) {
+    res.status(400).json({ error: error.message ?? "Move failed" });
+  }
 });
 
 folderRoutes.post("/:id/move", (req: any, res) => {

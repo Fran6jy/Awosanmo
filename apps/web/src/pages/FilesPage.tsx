@@ -62,7 +62,10 @@ export function FilesPage() {
   useEffect(() => { localStorage.setItem("awosanmo-files-view", view); }, [view]);
   const [uploadMenu, setUploadMenu] = useState(false);
   const [filterMenu, setFilterMenu] = useState(false);
-  const [selectedFolder, setSelectedFolder] = useState<string | null>(null);
+  const [selectedFolders, setSelectedFolders] = useState<Set<string>>(new Set());
+  const [moveFolderIds, setMoveFolderIds] = useState<string[] | null>(null);
+  const folderAnchor = useRef<string | null>(null);
+  const dragFolderIds = useRef<string[]>([]);
   const lastClicked = useRef<string | null>(null);
   const rootFolders = useQuery({ queryKey: ["folders", "root"], queryFn: () => api<FolderList>("/api/folders?parent=root"), enabled: authed });
   const storage = useQuery({ queryKey: ["storage"], queryFn: () => api<{ available: number }>("/api/storage"), enabled: authed, refetchInterval: 30000 });
@@ -133,6 +136,17 @@ export function FilesPage() {
     mutationFn: ({ id, target }: { id: string; target: string | null }) => api(`/api/folders/${id}/move`, { method: "POST", body: JSON.stringify({ parentId: target }) }),
     onSuccess: () => { setMoveFolderId(null); invalidate(); pushToast({ type: "success", title: "Folder moved" }); },
     onError: (e: Error) => pushToast({ type: "error", title: "Could not move folder", body: e.message.slice(0, 140) }),
+  });
+  const moveFoldersM = useMutation({
+    mutationFn: ({ ids, target }: { ids: string[]; target: string | null }) =>
+      api<{ moved: number }>("/api/folders/move", { method: "POST", body: JSON.stringify({ ids, parentId: target }) }),
+    onSuccess: ({ moved }) => {
+      setSelectedFolders(new Set());
+      setMoveFolderIds(null);
+      invalidate();
+      pushToast({ type: "success", title: `Moved ${moved} folder${moved === 1 ? "" : "s"}` });
+    },
+    onError: (error: Error) => pushToast({ type: "error", title: "Could not move folders", body: error.message }),
   });
   const copy = useMutation({
     mutationFn: ({ ids, target }: { ids: string[]; target: string | null }) => api<{ copied: number }>("/api/files/copy", { method: "POST", body: JSON.stringify({ ids, folderId: target }) }),
@@ -220,7 +234,7 @@ export function FilesPage() {
       x: e.clientX,
       y: e.clientY,
       items: [
-        { label: "Open", icon: FolderOpen, onClick: () => setFolderId(folder.id) },
+        { label: "Open", icon: FolderOpen, onClick: () => openFolder(folder.id) },
         { label: "Download as ZIP", icon: FileArchive, onClick: () => {
           void downloadZip({ folderId: folder.id }).catch((error: Error) =>
             pushToast({ type: "error", title: "ZIP failed", body: error.message.slice(0, 120) }));
@@ -229,7 +243,10 @@ export function FilesPage() {
         { label: "Copy", icon: Copy, onClick: () => setClipboard({ mode: "copy", kind: "folder", id: folder.id }) },
         "divider",
         { label: "Rename", icon: Pencil, onClick: () => { const n = prompt("Rename folder", folder.name); if (n?.trim()) renameFolderM.mutate({ id: folder.id, name: n.trim() }); } },
-        { label: "Move to folder…", icon: FolderInput, onClick: () => setMoveFolderId(folder.id) },
+        { label: "Move to folder…", icon: FolderInput, onClick: () => {
+          if (selectedFolders.has(folder.id) && selectedFolders.size > 1) setMoveFolderIds([...selectedFolders]);
+          else setMoveFolderId(folder.id);
+        } },
         "divider",
         { label: "Delete", icon: Trash2, danger: true, onClick: () => { if (confirm(`Delete folder "${folder.name}"? Its files return to the library root.`)) deleteFolder.mutate(folder.id); } },
       ],
@@ -322,7 +339,7 @@ export function FilesPage() {
   function clickFile(e: React.MouseEvent, file: FileRow) {
     if ((e.target as HTMLElement).closest("a,button,input")) return;
     if (!isDesktop()) { if (selectMode) toggle(file.id); return; }
-    setSelectedFolder(null);
+    setSelectedFolders(new Set());
     if (e.metaKey || e.ctrlKey) toggle(file.id);
     else if (e.shiftKey && lastClicked.current) {
       const ids = rows.map((r) => r.id); const a = ids.indexOf(lastClicked.current), b = ids.indexOf(file.id);
@@ -331,25 +348,58 @@ export function FilesPage() {
     lastClicked.current = file.id;
   }
   function openFile(file: FileRow) { if (canPreview(file)) nav(`/view/${file.id}`); else void downloadOne(file.id); }
-  function openFolder(id: string) { setSelectedFolder(null); setSelected(new Set()); setFolderId(id); }
+  function openFolder(id: string) { setSelectedFolders(new Set()); setSelected(new Set()); setFolderId(id); }
   const breadcrumb = folders.data?.breadcrumb ?? [];
   const allSelected = rows.length > 0 && selected.size === rows.length;
   const activeUrlDownloads = (urlDownloads.data ?? []).filter((download) => download.status !== "completed");
 
   function toggle(id: string) {
+    setSelectedFolders(new Set());
     setSelected((prev) => { const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next; });
+  }
+
+  function selectFolder(e: React.MouseEvent, id: string) {
+    setSelected(new Set());
+    if (e.shiftKey && folderAnchor.current && isDesktop()) {
+      const ids = subfolders.map(folder => folder.id);
+      const a = ids.indexOf(folderAnchor.current);
+      const b = ids.indexOf(id);
+      setSelectedFolders(new Set(a < 0 ? [id] : ids.slice(Math.min(a, b), Math.max(a, b) + 1)));
+    } else if (selectMode || e.metaKey || e.ctrlKey) {
+      setSelectedFolders(previous => {
+        const next = new Set(previous);
+        if (next.has(id)) next.delete(id);
+        else next.add(id);
+        return next;
+      });
+    } else {
+      setSelectedFolders(new Set([id]));
+    }
+    folderAnchor.current = id;
+  }
+
+  function onFolderDragStart(e: React.DragEvent, id: string) {
+    const ids = selectedFolders.has(id) ? [...selectedFolders] : [id];
+    dragFolderIds.current = ids;
+    dragIds.current = [];
+    startMoveDrag(e, ids, "folder");
   }
 
   // Drag a file (or the whole selection if the dragged file is selected) onto a folder.
   function onFileDragStart(e: React.DragEvent, file: FileRow) {
     const ids = selected.has(file.id) && selected.size > 0 ? Array.from(selected) : [file.id];
     dragIds.current = ids;
+    dragFolderIds.current = [];
+    startMoveDrag(e, ids, "file");
+  }
+
+  function startMoveDrag(e: React.DragEvent, ids: string[], kind: "file" | "folder") {
     setDragging(ids.length);
     e.dataTransfer.effectAllowed = "move";
     e.dataTransfer.setData("text/plain", ids.join(","));
     // Custom drag ghost so the user clearly sees what they're moving.
     const ghost = document.createElement("div");
-    ghost.textContent = ids.length === 1 ? "Move 1 file" : `Move ${ids.length} files`;
+    ghost.textContent = `Move ${ids.length} ${kind}${ids.length === 1 ? "" : "s"}`;
     Object.assign(ghost.style, {
       position: "fixed", top: "-1000px", left: "-1000px", padding: "8px 14px", borderRadius: "10px",
       background: "#2563EB", color: "#fff", fontSize: "13px", fontWeight: "700", fontFamily: "inherit",
@@ -363,20 +413,28 @@ export function FilesPage() {
     setDragging(0);
     setDropFolder(null);
     dragIds.current = [];
+    dragFolderIds.current = [];
   }
   // Allow the drop and show the "move" cursor (not the red not-allowed icon).
   function allowFolderDrop(e: React.DragEvent, target: string) {
+    if ((!dragIds.current.length && !dragFolderIds.current.length) || dragFolderIds.current.includes(target)) return;
     e.preventDefault();
+    e.stopPropagation();
     e.dataTransfer.dropEffect = "move";
     setDropFolder(target);
   }
   function onFolderDrop(e: React.DragEvent, target: string | null) {
+    const foldersToMove = dragFolderIds.current;
+    const filesToMove = dragIds.current;
+    if (!foldersToMove.length && !filesToMove.length) return;
     e.preventDefault();
-    setDropFolder(null);
-    setDragging(0);
-    const raw = dragIds.current.length ? dragIds.current : (e.dataTransfer.getData("text/plain").split(",").filter(Boolean));
-    dragIds.current = [];
-    if (raw.length) move.mutate({ ids: raw, target });
+    e.stopPropagation();
+    onFileDragEnd();
+    if (foldersToMove.length) {
+      if (target === null || !foldersToMove.includes(target)) moveFoldersM.mutate({ ids: foldersToMove, target });
+    } else {
+      move.mutate({ ids: filesToMove, target });
+    }
   }
   // Run a delete after confirmation (single file via remove, multiple via bulk).
   function runConfirmedDelete() {
@@ -402,8 +460,8 @@ export function FilesPage() {
             <button type="button" title={view === "grid" ? "Show as list" : "Show as icons"} aria-label={view === "grid" ? "Show as list" : "Show as icons"} className="files-view-toggle" onClick={() => setView(view === "grid" ? "list" : "grid")}>{view === "grid" ? <ListIcon /> : <LayoutGrid />}</button>
           </div>
           <nav className="finder-path" aria-label="Current folder">
-            <button onClick={() => setFolderId("root")}><Home /> Library</button>
-            {!searching && breadcrumb.map((f) => <span key={f.id}><ChevronRight /><button onClick={() => setFolderId(f.id)}>{f.name}</button></span>)}
+            <button onClick={() => openFolder("root")}><Home /> Library</button>
+            {!searching && breadcrumb.map((f) => <span key={f.id}><ChevronRight /><button onClick={() => openFolder(f.id)}>{f.name}</button></span>)}
           </nav>
           <div className="files-desktop-tools" role="toolbar" aria-label="File actions">
             <div className="files-upload-menu">
@@ -437,7 +495,7 @@ export function FilesPage() {
           <h1 className="files-heading text-2xl font-bold tracking-tight">{breadcrumb.at(-1)?.name ?? "All files"}</h1>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <label className="finder-filter" title="Filter files"><Filter className="h-4 w-4" /><select value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter files by type"><option value="all">All types</option><option value="video">Videos</option><option value="audio">Audio</option><option value="image">Images</option><option value="pdf">PDF</option><option value="epub">EPUB</option><option value="text">Text</option></select></label>
-            <button type="button" onClick={() => { if (selectMode) setSelected(new Set()); setSelectMode((on) => !on); }} className="ios-select-btn" aria-pressed={selectMode}>{selectMode ? "Done" : "Select"}</button>
+            <button type="button" onClick={() => { if (selectMode) { setSelected(new Set()); setSelectedFolders(new Set()); } setSelectMode((on) => !on); }} className="ios-select-btn" aria-pressed={selectMode}>{selectMode ? "Done" : "Select"}</button>
             <button type="button" onClick={() => setMobileUrlOpen((open) => !open)} className="mobile-url-trigger mobile-tool" title="Add from URL" aria-label="Add from URL"><Link2 className="h-4 w-4" /></button>
             <form onSubmit={(e) => { e.preventDefault(); const url = remoteUrl.trim(); if (url) addUrl.mutate(url); }} className={`finder-url-form flex gap-2 sm:w-80 ${mobileUrlOpen ? "is-open" : ""}`}>
               <label className="relative min-w-0 flex-1">
@@ -485,11 +543,14 @@ export function FilesPage() {
 
       {/* Bulk action bar */}
       {rows.length > 0 && (
-        <section className={`finder-selection flex flex-wrap items-center gap-3 px-4 py-3 glass ${selected.size ? "" : "files-selection-idle"}`}>
+        <section className={`finder-selection flex flex-wrap items-center gap-3 px-4 py-3 glass ${selected.size || selectedFolders.size ? "" : "files-selection-idle"}`}>
           <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-            <input type="checkbox" checked={allSelected} onChange={() => setSelected(allSelected ? new Set() : new Set(rows.map((f) => f.id)))} className="h-4 w-4 accent-emerald-400" />
+            <input type="checkbox" checked={allSelected} onChange={() => { setSelectedFolders(new Set()); setSelected(allSelected ? new Set() : new Set(rows.map((f) => f.id))); }} className="h-4 w-4 accent-emerald-400" />
             {selected.size > 0 ? `${selected.size} selected` : "Select all"}
           </label>
+          {selectedFolders.size > 0 && <button onClick={() => setMoveFolderIds([...selectedFolders])} className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10">
+            <FolderInput className="h-4 w-4" /> Move {selectedFolders.size} folder{selectedFolders.size === 1 ? "" : "s"}
+          </button>}
           {selected.size > 0 && (
             <div className="flex flex-wrap gap-2">
               <button onClick={() => downloadZip(Array.from(selected)).catch((e) => pushToast({ type: "error", title: "ZIP failed", body: (e as Error).message.slice(0, 120) }))} className="flex min-h-10 items-center gap-2 rounded-lg border border-line px-3 text-sm transition hover:bg-white/10"><FileArchive className="h-4 w-4" /> Download ZIP</button>
@@ -521,7 +582,7 @@ export function FilesPage() {
         <div className="files-body">
         <aside className="files-sidebar" aria-label="Favourites">
           <p>Favourites</p>
-          <button type="button" className={folderId === "root" && !searching ? "is-current" : ""} onClick={() => { setQuery(""); openFolder("root"); }}><Home /> Library</button>
+          <button type="button" className={folderId === "root" && !searching ? "is-current" : ""} onClick={() => { setQuery(""); openFolder("root"); }} onDragOver={(e) => allowFolderDrop(e, "root")} onDrop={(e) => onFolderDrop(e, null)}><Home /> Library</button>
           {(rootFolders.data?.folders ?? []).map((f) => (
             <button type="button" key={f.id} className={`${breadcrumb[0]?.id === f.id && !searching ? "is-current" : ""} ${dropFolder === f.id ? "is-drop" : ""}`} onClick={() => { setQuery(""); openFolder(f.id); }}
               onDragOver={(e) => allowFolderDrop(e, f.id)} onDragLeave={() => setDropFolder((cur) => (cur === f.id ? null : cur))} onDrop={(e) => onFolderDrop(e, f.id)}>
@@ -529,7 +590,7 @@ export function FilesPage() {
             </button>
           ))}
         </aside>
-        <div className="files-main" onContextMenu={openBackgroundMenu} onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
+        <div className="files-main" onContextMenu={openBackgroundMenu} onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolders(new Set()); } }}>
         <div className="files-columns" role="row">
           {([["name", "Name"], ["date", "Date Added"], ["size", "Size"], ["kind", "Kind"]] as [SortKey, string][]).map(([key, label]) => (
             <button type="button" key={key} onClick={() => sortBy(key)} className={`files-h-${key} ${sort.key === key ? "is-sorted" : ""}`} aria-sort={sort.key === key ? (sort.dir === 1 ? "ascending" : "descending") : "none"}>
@@ -538,11 +599,14 @@ export function FilesPage() {
           ))}
           <span />
         </div>
-        <div className={`files-list divide-y divide-white/[0.06] ${view === "grid" ? "is-grid" : ""}`} onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolder(null); } }}>
+        <div className={`files-list divide-y divide-white/[0.06] ${view === "grid" ? "is-grid" : ""}`} onClick={(e) => { if (isDesktop() && e.target === e.currentTarget) { setSelected(new Set()); setSelectedFolders(new Set()); } }}>
           {/* Subfolders */}
           {!searching && subfolders.map((f) => (
             <article
               key={f.id}
+              draggable
+              onDragStart={(e) => onFolderDragStart(e, f.id)}
+              onDragEnd={onFileDragEnd}
               onContextMenu={(e) => openFolderMenu(e, f)}
               onPointerDown={(e) => beginLongPress(e, () => openFolderMenu({ preventDefault() {}, clientX: e.clientX, clientY: e.clientY } as React.MouseEvent, f))}
               onPointerUp={cancelLongPress}
@@ -551,11 +615,24 @@ export function FilesPage() {
               onDragOver={(e) => allowFolderDrop(e, f.id)}
               onDragLeave={() => setDropFolder((cur) => (cur === f.id ? null : cur))}
               onDrop={(e) => onFolderDrop(e, f.id)}
-              onDoubleClick={() => { if (isDesktop()) openFolder(f.id); }}
-              className={`files-folder-row grid min-w-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition ${selectedFolder === f.id ? "is-selected" : ""} ${dropFolder === f.id ? "bg-accent/25 ring-2 ring-inset ring-accent" : dragging ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : "hover:bg-white/5"}`}
+              onClick={(e) => {
+                if (!(e.target as HTMLElement).closest("input,button") && (isDesktop() || selectMode)) selectFolder(e, f.id);
+              }}
+              onDoubleClick={(e) => { if (isDesktop() && !(e.target as HTMLElement).closest("input")) openFolder(f.id); }}
+              className={`files-folder-row grid min-w-0 grid-cols-[44px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-3 transition ${selectedFolders.has(f.id) ? "is-selected" : ""} ${dropFolder === f.id ? "bg-accent/25 ring-2 ring-inset ring-accent" : dragging ? "bg-accent/[0.07] ring-1 ring-inset ring-accent/30" : "hover:bg-white/5"}`}
             >
-              <span />
-              <button onClick={() => { if (isDesktop()) { setSelected(new Set()); setSelectedFolder(f.id); } else openFolder(f.id); }} className="flex min-w-0 items-center gap-3 text-left">
+              <input type="checkbox" checked={selectedFolders.has(f.id)} onChange={(e) => {
+                const checked = e.currentTarget.checked;
+                setSelected(new Set());
+                setSelectedFolders(previous => {
+                  const next = new Set(previous);
+                  if (checked) next.add(f.id);
+                  else next.delete(f.id);
+                  return next;
+                });
+                folderAnchor.current = f.id;
+              }} className="folder-select-checkbox h-4 w-4 accent-emerald-400" aria-label={`Select folder ${f.name}`} />
+              <button onClick={(e) => { if (isDesktop() || selectMode) selectFolder(e, f.id); else openFolder(f.id); }} className="flex min-w-0 items-center gap-3 text-left">
                 <FolderIcon name={f.name} />
                 <span className="truncate font-semibold text-white">{f.name}{dropFolder === f.id ? <span className="ml-2 text-xs font-medium text-accent2">Drop to move here</span> : null}</span>
               </button>
@@ -591,7 +668,7 @@ export function FilesPage() {
           {!rows.length && !subfolders.length ? <div className="p-10 text-center text-slate-400">{searching ? "No files match your search." : "This folder is empty. Upload files or a .torrent, or create a folder."}</div> : null}
         </div>
         <footer className="files-statusbar">
-          {(searching ? 0 : subfolders.length) + rows.length} item{(searching ? 0 : subfolders.length) + rows.length === 1 ? "" : "s"}{selected.size ? `, ${selected.size} selected` : ""}{storage.data ? ` · ${formatBytes(storage.data.available)} available` : ""}
+          {(searching ? 0 : subfolders.length) + rows.length} item{(searching ? 0 : subfolders.length) + rows.length === 1 ? "" : "s"}{selected.size + selectedFolders.size ? `, ${selected.size + selectedFolders.size} selected` : ""}{storage.data ? ` · ${formatBytes(storage.data.available)} available` : ""}
         </footer>
         </div>
         </div>
@@ -602,7 +679,7 @@ export function FilesPage() {
         <div className="pointer-events-none fixed inset-x-0 bottom-6 z-[70] flex justify-center px-4">
           <div className="panel flex items-center gap-2 px-4 py-2.5 text-sm">
             <FolderInput className="h-4 w-4 text-accent2" />
-            <span className="font-medium text-white">Drop on a folder or a sidebar folder to move {dragging === 1 ? "this file" : `${dragging} files`}</span>
+            <span className="font-medium text-white">Drop on a folder or a sidebar folder to move {dragging === 1 ? "this item" : `${dragging} items`}</span>
           </div>
         </div>
       ) : null}
@@ -612,7 +689,8 @@ export function FilesPage() {
 
       {/* Move modal */}
       {moveIds ? <MovePicker onClose={() => setMoveIds(null)} onPick={(target) => move.mutate({ ids: moveIds, target })} /> : null}
-      {moveFolderId ? <MovePicker excludedId={moveFolderId} onClose={() => setMoveFolderId(null)} onPick={(target) => moveFolderM.mutate({ id: moveFolderId, target })} /> : null}
+      {moveFolderIds ? <MovePicker excludedIds={moveFolderIds} onClose={() => setMoveFolderIds(null)} onPick={(target) => moveFoldersM.mutate({ ids: moveFolderIds, target })} /> : null}
+      {moveFolderId ? <MovePicker excludedIds={[moveFolderId]} onClose={() => setMoveFolderId(null)} onPick={(target) => moveFolderM.mutate({ id: moveFolderId, target })} /> : null}
 
       {/* Delete confirmation */}
       {confirmDel ? (
@@ -701,7 +779,7 @@ function FileThumb({ file }: { file: FileRow }) {
   return <FileGlyph file={file} />;
 }
 
-function MovePicker({ onClose, onPick, excludedId }: { onClose: () => void; onPick: (target: string | null) => void; excludedId?: string }) {
+function MovePicker({ onClose, onPick, excludedIds = [] }: { onClose: () => void; onPick: (target: string | null) => void; excludedIds?: string[] }) {
   const [parent, setParent] = useState("root");
   const listing = useQuery({ queryKey: ["folders", "picker", parent], queryFn: () => api<FolderList>(`/api/folders?parent=${parent}`) });
   const trail = listing.data?.breadcrumb ?? [];
@@ -711,7 +789,7 @@ function MovePicker({ onClose, onPick, excludedId }: { onClose: () => void; onPi
         <h2 className="text-lg font-bold text-white">Move to folder</h2>
         <nav className="mt-3 flex items-center gap-1 overflow-x-auto text-sm text-slate-400"><button onClick={() => setParent("root")} className="px-2 py-1">Library</button>{trail.map((f) => <span key={f.id} className="flex items-center"><ChevronRight className="h-4 w-4" /><button onClick={() => setParent(f.id)} className="px-2 py-1">{f.name}</button></span>)}</nav>
         <div className="mt-3 max-h-72 space-y-1 overflow-auto border-y border-line py-2">
-          {(listing.data?.folders ?? []).filter((f) => f.id !== excludedId).map((f) => (
+          {(listing.data?.folders ?? []).filter((f) => !excludedIds.includes(f.id)).map((f) => (
             <button key={f.id} onDoubleClick={() => setParent(f.id)} onClick={() => setParent(f.id)} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-slate-200 transition hover:bg-white/10"><Folder className="h-4 w-4 text-blue-600" /> <span className="flex-1">{f.name}</span><ChevronRight className="h-4 w-4" /></button>
           ))}
           {!listing.data?.folders.length ? <p className="px-3 py-4 text-center text-sm text-slate-400">No subfolders here.</p> : null}

@@ -112,6 +112,15 @@ export function moveFolder(id: string, parentId: string | null, userId: string):
   return getFolder(id, userId)!;
 }
 
+/** Move the selected folders together, rolling back if any move is invalid. */
+export const moveFolders = db.transaction((ids: string[], parentId: string | null, userId: string): number => {
+  const unique = [...new Set(ids)];
+  for (const id of unique) {
+    if (!moveFolder(id, parentId, userId)) throw new Error("Folder not found");
+  }
+  return unique.length;
+});
+
 /** Duplicate a complete folder tree, including its files, into another folder. */
 export function copyFolder(id: string, parentId: string | null, userId: string): Folder | null {
   const source = getFolder(id, userId);
