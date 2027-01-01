@@ -307,8 +307,10 @@ export function FilesPage() {
     const list = (files.data ?? []).filter((file) => filter === "all" || previewKind(file) === filter);
     // While searching, keep the server's best-match-first order unless a column was clicked.
     if (searching && !sortTouched) return list;
+    const byName = (a: FileRow, b: FileRow) => a.name.localeCompare(b.name, undefined, { numeric: true });
+    if (sort.key === "name") return [...list].sort((a, b) => byName(a, b) * sort.dir);
     const value = (f: FileRow) => sort.key === "size" ? f.size : sort.key === "date" ? f.created_at ?? "" : sort.key === "kind" ? previewKind(f) : f.name.toLowerCase();
-    return [...list].sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : a.name.localeCompare(b.name)) * sort.dir; });
+    return [...list].sort((a, b) => { const x = value(a), y = value(b); return (x < y ? -1 : x > y ? 1 : byName(a, b)) * sort.dir; });
   }, [files.data, filter, sort, searching, sortTouched]);
   const subfolders = useMemo(() => {
     const list = folders.data?.folders ?? [];

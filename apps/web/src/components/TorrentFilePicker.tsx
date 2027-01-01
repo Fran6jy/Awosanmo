@@ -94,6 +94,7 @@ function TorrentFilePicker({ torrentId, onClose }: { torrentId: string | null; o
       initializedFor.current = null;
       qc.invalidateQueries({ queryKey: ["torrents"] });
       qc.invalidateQueries({ queryKey: ["files"] });
+      qc.invalidateQueries({ queryKey: ["folders"] });
       qc.invalidateQueries({ queryKey: ["storage"] });
       pushToast({ type: "success", title: "Download started", body: `${result.selectedFiles} file${result.selectedFiles === 1 ? "" : "s"} · ${formatBytes(result.selectedBytes)}` });
     },

@@ -50,7 +50,7 @@ let userId: string;
 
 beforeAll(() => migrate());
 beforeEach(async () => {
-  for (const t of ["files", "torrents", "quota_reservations", "refresh_tokens", "users"]) {
+  for (const t of ["files", "torrents", "folders", "quota_reservations", "refresh_tokens", "users"]) {
     db.prepare(`DELETE FROM ${t}`).run();
   }
   await register("picker@x.com", "password123");
@@ -91,6 +91,18 @@ describe("selective downloads", () => {
     const row = db.prepare("SELECT status, size FROM torrents WHERE id = ?").get(torrentId) as any;
     expect(row.status).toBe("downloading");
     expect(row.size).toBe(1000);
+  });
+
+  it("places selected torrent files under a dedicated folder and keeps subfolders", () => {
+    const { torrentId, fileIds } = seedTorrent(userId, ["repack/Unit 1/lesson.bin", "repack/extra.bin"]);
+    (torrentService as any).active.set(torrentId, fakeTorrent());
+    torrentService.selectFiles(torrentId, userId, [fileIds[0]]);
+    const selected = db.prepare(`SELECT d.name, p.name AS parent, f.path
+      FROM files f JOIN folders d ON f.folder_id = d.id JOIN folders p ON d.parent_id = p.id
+      WHERE f.id = ?`).get(fileIds[0]);
+    expect(selected).toEqual({ name: "Unit 1", parent: "repack", path: "repack/Unit 1/lesson.bin" });
+    expect(db.prepare("SELECT selected, folder_id FROM files WHERE id = ?").get(fileIds[1]))
+      .toEqual({ selected: 0, folder_id: null });
   });
 
   it("rejects file ids belonging to another torrent", () => {

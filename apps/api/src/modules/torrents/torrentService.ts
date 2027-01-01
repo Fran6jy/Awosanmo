@@ -7,6 +7,7 @@ import { Server } from "socket.io";
 import { config } from "../../config.js";
 import { db } from "../../db/schema.js";
 import { logger } from "../../logger.js";
+import { createFolder, ensureFolderPath, listFolders } from "../folders/folderService.js";
 import { withQuotaAllocation } from "../storage/storageService.js";
 
 const videoExt = new Set([".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".mpeg", ".mpg"]);
@@ -14,6 +15,27 @@ const audioExt = new Set([".aac", ".flac", ".m4a", ".mp3", ".oga", ".ogg", ".opu
 const base32Alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
 /** Lifecycle states that raw transfer activity must never advance on its own. */
 const HELD_STATUSES = new Set(["paused", "awaiting_selection", "fetching_metadata"]);
+
+function folderName(value: string): string {
+  return value.replace(/[<>:"/\\|?*\x00-\x1f]/g, "_").trim().replace(/^\.{1,2}$/, "_").slice(0, 120);
+}
+
+function createTorrentFolder(name: string, userId: string) {
+  const base = folderName(name) || "Torrent download";
+  const existing = new Set(listFolders(null, userId).map(folder => folder.name.toLowerCase()));
+  let candidate = base;
+  for (let n = 2; existing.has(candidate.toLowerCase()); n++) {
+    const suffix = ` (${n})`;
+    candidate = base.slice(0, 120 - suffix.length) + suffix;
+  }
+  return createFolder(candidate, null, userId);
+}
+
+function torrentSubfolders(filePath: string, torrentName: string): string[] {
+  const parts = filePath.split(/[/\\]/).slice(0, -1);
+  if (parts[0] === torrentName) parts.shift();
+  return parts.map(folderName).filter(Boolean);
+}
 
 /** Each user gets their own uploads pseudo-torrent so direct uploads stay siloed. */
 export function uploadsIdFor(userId: string): string {
@@ -309,7 +331,7 @@ export class TorrentService {
   }
 
   selectFiles(id: string, userId: string, fileIds: string[]) {
-    const row = db.prepare("SELECT status, magnet_uri FROM torrents WHERE id = ? AND user_id = ?").get(id, userId) as any;
+    const row = db.prepare("SELECT status, magnet_uri, name FROM torrents WHERE id = ? AND user_id = ?").get(id, userId) as any;
     if (!row) return null;
     const uniqueIds = [...new Set(fileIds)];
     const files = db.prepare("SELECT id, path, size, selected FROM files WHERE torrent_id = ? AND user_id = ?").all(id, userId) as any[];
@@ -334,8 +356,12 @@ export class TorrentService {
 
     withQuotaAllocation(userId, selectedBytes, () => {
       db.prepare("UPDATE files SET selected = 0 WHERE torrent_id = ? AND user_id = ?").run(id, userId);
-      const mark = db.prepare("UPDATE files SET selected = 1 WHERE id = ? AND torrent_id = ? AND user_id = ?");
-      for (const file of chosen) mark.run(file.id, id, userId);
+      const root = files.length > 1 ? createTorrentFolder(row.name, userId) : null;
+      const mark = db.prepare("UPDATE files SET selected = 1, folder_id = ? WHERE id = ? AND torrent_id = ? AND user_id = ?");
+      for (const file of chosen) {
+        const folder = root ? ensureFolderPath(torrentSubfolders(file.path, row.name), root.id, userId) : null;
+        mark.run(folder?.id ?? null, file.id, id, userId);
+      }
       db.prepare("UPDATE torrents SET size = ?, status = 'downloading', updated_at = CURRENT_TIMESTAMP WHERE id = ?").run(selectedBytes, id);
     });
 
