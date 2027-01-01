@@ -56,7 +56,7 @@ describe("file isolation", () => {
     let sourceClosed: Promise<unknown> | undefined;
     const spy = vi.spyOn(fs, "createReadStream").mockImplementation((...args) => {
       const source = createReadStream(...args);
-      if (args[0] === path.resolve(file)) sourceClosed = new Promise(resolve => source.once("close", resolve));
+      if (args[0] === path.resolve(file)) sourceClosed = new Promise<void>(resolve => source.once("close", () => resolve()));
       return source;
     });
     const server = createServer((req, res) => {
